@@ -13,14 +13,14 @@ use crate::tx::RawTx;
 pub const PHOENIX_PROGRAM: &str = "EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih";
 
 /// Direction of the forced order: `Sell` closes a long, `Buy` closes a short.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Side {
     Buy,
     Sell,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Market {
     pub symbol: String,
     pub asset_id: u32,
@@ -31,7 +31,7 @@ pub struct Market {
 
 /// Best bid and ask in ticks from the market's price update emitted with the fill, i.e. the
 /// book the fill left behind.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BookAfter {
     pub best_bid_ticks: Option<u64>,
     pub best_ask_ticks: Option<u64>,
@@ -39,7 +39,7 @@ pub struct BookAfter {
 
 /// Phoenix's own mark and spot (oracle) price in ticks from the market summary emitted with
 /// the fill. Phoenix does not emit one in every liquidation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Summary {
     pub mark_ticks: u64,
     pub spot_ticks: u64,
@@ -47,7 +47,7 @@ pub struct Summary {
 
 /// One `LiquidationWithFee` event with its market and the side of the forced order.
 /// Quantities are raw on-chain units: ticks, base lots and quote lots.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Liquidation {
     pub sig: String,
     pub slot: u64,

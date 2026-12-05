@@ -12,6 +12,3 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 unwrap_used = "warn"
-
-[profile.dev.package."*"]
-opt-level = 2

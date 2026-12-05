@@ -171,13 +171,18 @@ fn a_buy_above_the_minute_high_counts_beyond_the_band() {
 }
 
 #[test]
-fn repeated_and_empty_fills_are_not_scored() {
+fn repeated_rows_and_empty_fills_are_not_scored_but_a_second_step_is() {
     let (_, fills) = attach(&mut offline(), liqs(&[ANSEM])).unwrap();
     let mut empty = fills[0].clone();
     empty.liq.sig = "other".into();
     empty.liq.base_lots_filled = 0;
-    let input = vec![fills[0].clone(), fills[0].clone(), empty];
-    assert_eq!(score_all(&input).len(), 1);
+    let mut second_step = fills[0].clone();
+    second_step.liq.base_lots_filled = 1000;
+    second_step.liq.filled_notional = 21_700_000;
+    let input = vec![fills[0].clone(), fills[0].clone(), empty, second_step];
+    let scored = score_all(&input);
+    assert_eq!(scored.len(), 2);
+    assert_eq!(r(scored[1].notional_usd, 2), 25.08);
 }
 
 #[test]

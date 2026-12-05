@@ -145,18 +145,14 @@ pub fn score(f: &Fill) -> Option<Scored> {
     })
 }
 
-/// Score every fill once: a repeated `(sig, liquidated trader, asset)` is dropped.
+/// Score every fill once: an exact repeat of a liquidation row (the same input line twice) is
+/// dropped; two fills of one position in one transaction differ in their quantities and both
+/// count.
 pub fn score_all(fills: &[Fill]) -> Vec<Scored> {
     let mut seen = HashSet::new();
     fills
         .iter()
-        .filter(|f| {
-            seen.insert((
-                f.liq.sig.clone(),
-                f.liq.liquidated_trader.clone(),
-                f.liq.market.asset_id,
-            ))
-        })
+        .filter(|f| seen.insert(&f.liq))
         .filter_map(score)
         .collect()
 }
