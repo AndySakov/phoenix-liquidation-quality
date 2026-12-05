@@ -62,6 +62,36 @@ pub struct MarketEntry {
     pub symbol: String,
     pub tier: Tier,
     pub reference: MarketRef,
+    /// Reference-coin tokens in one unit of the Phoenix market; reference prices are scaled
+    /// by it.
+    pub tokens_per_unit: u32,
+}
+
+/// Phoenix lists some low-priced tokens per thousand with a lowercase `k` (`kPEPE`), while
+/// CoinGecko's ticker (`KPEPE`) maps to the per-token coin (`pepe`). A coin whose id already
+/// starts with `1000` (`1000bonk`) is priced per thousand.
+pub fn tokens_per_unit(symbol: &str, coin_id: Option<&str>) -> u32 {
+    let thousand = symbol.strip_prefix('k').is_some_and(|rest| {
+        !rest.is_empty()
+            && rest
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+    });
+    match coin_id {
+        Some(id) if thousand && !id.starts_with("1000") => 1000,
+        _ => 1,
+    }
+}
+
+impl MarketRef {
+    fn coin_id(&self) -> Option<&str> {
+        match self {
+            MarketRef::SolanaPool { coin_id, .. } | MarketRef::CoinHourly { coin_id } => {
+                Some(coin_id)
+            }
+            MarketRef::Rwa { .. } | MarketRef::Unmapped => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -107,13 +137,18 @@ pub struct Fill {
     pub reference: FillRef,
 }
 
-/// Map one Phoenix symbol to its reference using the CoinGecko Phoenix ticker list.
+/// Map one Phoenix symbol to its reference using the CoinGecko Phoenix ticker list, matching
+/// the ticker symbol case-insensitively.
 pub fn resolve_market(
     client: &mut Client,
     tickers: &PhoenixTickers,
     symbol: &str,
 ) -> Result<MarketRef> {
-    let Some(t) = tickers.tickers.iter().find(|t| t.symbol == symbol) else {
+    let Some(t) = tickers
+        .tickers
+        .iter()
+        .find(|t| t.symbol.eq_ignore_ascii_case(symbol))
+    else {
         return Ok(MarketRef::Unmapped);
     };
     if let Some(coin_id) = &t.coin_id {
@@ -244,10 +279,17 @@ pub fn attach(
         let market = markets
             .get(&liq.market.symbol)
             .ok_or_else(|| anyhow!("unresolved market {}", liq.market.symbol))?;
+        let k = f64::from(tokens_per_unit(&liq.market.symbol, market.coin_id()));
         let reference = match market {
             MarketRef::SolanaPool { pool, token, .. } => FillRef::PoolMinute {
                 pool: pool.clone(),
-                candle: pool_minute(client, pool, *token, liq.block_time)?,
+                candle: pool_minute(client, pool, *token, liq.block_time)?.map(|c| Candle {
+                    open: c.open * k,
+                    high: c.high * k,
+                    low: c.low * k,
+                    close: c.close * k,
+                    ..c
+                }),
             },
             MarketRef::CoinHourly { coin_id } => {
                 if !charts.contains_key(coin_id) {
@@ -264,7 +306,11 @@ pub fn attach(
                 let point = charts
                     .get(coin_id)
                     .and_then(Option::as_ref)
-                    .and_then(|c| nearest_point(c, liq.block_time));
+                    .and_then(|c| nearest_point(c, liq.block_time))
+                    .map(|p| PricePoint {
+                        price_usd: p.price_usd * k,
+                        ..p
+                    });
                 FillRef::CoinHourly {
                     coin_id: coin_id.clone(),
                     point,
@@ -284,8 +330,9 @@ pub fn attach(
     let entries = markets
         .into_iter()
         .map(|(symbol, reference)| MarketEntry {
-            symbol,
+            tokens_per_unit: tokens_per_unit(&symbol, reference.coin_id()),
             tier: reference.tier(),
+            symbol,
             reference,
         })
         .collect();

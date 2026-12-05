@@ -28,3 +28,4 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 
 - Tests never touch the network. RPC and CoinGecko calls happen only in CLI commands and read from or write to the on-disk cache.
 - `data/keeper_sigs.txt` lists the keeper's 1,786 successful transactions from 2026-11-24 02:22 to 2026-12-04 20:36 UTC (the two signature pages the spike fetched); all are cached in `data/tx/` and their CoinGecko references in `data/cg/`, so the full pipeline runs offline. Older keeper history was not fetched.
+- Phoenix per-thousand markets (`kPEPE`, `kSHIB`, `kBONK`) match CoinGecko tickers case-insensitively; their reference prices are scaled by `tokens_per_unit` (1000 unless the coin id already starts with `1000`). Follow-up: kBONK maps to CoinGecko `1000bonk`, which is not Solana-native, so it stays tier B although BONK has Solana pools.
