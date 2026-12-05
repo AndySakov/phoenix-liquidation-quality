@@ -12,8 +12,9 @@ use plq::{
     coingecko::{self, Access},
     decode::{self, Liquidation},
     reference::{self, Fill, MarketEntry},
-    report,
+    report::{self, Report},
     rpc::{Rpc, TxCache},
+    site,
 };
 
 /// Phoenix liquidation quality. All network access is read-only; set `RPC` to use an
@@ -62,6 +63,21 @@ enum Cmd {
         /// Where to write the market-to-reference mapping.
         #[arg(long, default_value = "data/markets.json")]
         markets_out: PathBuf,
+        /// Fail on a cache miss instead of fetching.
+        #[arg(long)]
+        offline: bool,
+    },
+    /// Build the static dashboard from a report.
+    Site {
+        #[arg(long, default_value = "data/report.json")]
+        report: PathBuf,
+        #[arg(long, default_value = "data/cg")]
+        cache: PathBuf,
+        /// Tier A fill to draw on its pool's minute chart; repeatable, first is the lead story.
+        #[arg(long)]
+        feature: Vec<String>,
+        #[arg(long, default_value = "site/index.html")]
+        out: PathBuf,
         /// Fail on a cache miss instead of fetching.
         #[arg(long)]
         offline: bool,
@@ -182,6 +198,34 @@ fn main() -> Result<()> {
             let r = report::build(&fills, markets)?;
             fs::write(&out, serde_json::to_string(&r)?)?;
             print!("{}", report::table(&r));
+        }
+        Cmd::Site {
+            report,
+            cache,
+            feature,
+            out,
+            offline,
+        } => {
+            let r: Report = serde_json::from_str(
+                &fs::read_to_string(&report)
+                    .with_context(|| format!("read {}", report.display()))?,
+            )?;
+            let mut client = coingecko::Client::new(Access::from_env(), cache, offline);
+            let drilldowns = feature
+                .iter()
+                .map(|sig| site::drilldown(&mut client, &r, sig))
+                .collect::<Result<Vec<_>>>()?;
+            let page = site::Page {
+                report: &r,
+                overlay: site::overlay(&mut client, &r)?,
+                drilldowns,
+                coingecko_source: client.access().label(),
+            };
+            if let Some(dir) = out.parent() {
+                fs::create_dir_all(dir)?;
+            }
+            fs::write(&out, site::render(&page)?)?;
+            eprintln!("wrote {}", out.display());
         }
     }
     Ok(())
