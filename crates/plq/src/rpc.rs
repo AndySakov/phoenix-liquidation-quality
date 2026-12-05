@@ -44,14 +44,14 @@ impl Rpc {
         for attempt in 1..=8u64 {
             match self.http.post(&self.url).json(&body).send() {
                 Ok(resp) if resp.status().as_u16() == 429 => last = "HTTP 429".into(),
-                Ok(resp) => {
-                    let mut v: Value = resp.json().context("RPC response is not JSON")?;
-                    match v.get("error") {
+                Ok(resp) => match resp.json::<Value>() {
+                    Ok(mut v) => match v.get("error") {
                         Some(e) => last = e.to_string(),
                         None => return Ok(v["result"].take()),
-                    }
-                }
-                Err(e) => last = e.to_string(),
+                    },
+                    Err(e) => last = format!("response is not JSON: {}", e.without_url()),
+                },
+                Err(e) => last = e.without_url().to_string(),
             }
             eprintln!("rpc {method} attempt {attempt}: {last}");
             sleep(Duration::from_millis(1500 * attempt));

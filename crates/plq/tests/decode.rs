@@ -3,7 +3,7 @@
 use std::{collections::BTreeSet, fs, path::PathBuf};
 
 use plq::{
-    decode::{BookAfter, Liquidation, Side, liquidations},
+    decode::{BookAfter, Liquidation, Side, Summary, liquidations},
     rpc::TxCache,
     tx::RawTx,
 };
@@ -60,6 +60,13 @@ fn ansem_crash_liquidation_decodes_to_the_go_no_go_values() {
             best_ask_ticks: Some(2195)
         })
     );
+    assert_eq!(
+        l.summary,
+        Some(Summary {
+            mark_ticks: 2508,
+            spot_ticks: 2688
+        })
+    );
 }
 
 #[test]
@@ -79,7 +86,13 @@ fn btc_liquidation_carries_the_book_it_left() {
             best_ask_ticks: Some(60595)
         })
     );
-    assert_eq!(l.summary_after, None);
+    assert_eq!(
+        l.summary,
+        Some(Summary {
+            mark_ticks: 60595,
+            spot_ticks: 60616
+        })
+    );
 }
 
 #[test]
@@ -113,6 +126,7 @@ fn plan_sample_decodes_to_249_fills_in_33_markets() {
     assert_eq!(rows.len(), 249);
     let markets: BTreeSet<&str> = rows.iter().map(|r| r.market.symbol.as_str()).collect();
     assert_eq!(markets.len(), 33);
+    assert_eq!(rows.iter().filter(|r| r.summary.is_some()).count(), 122);
     let filled: u64 = rows.iter().map(|r| r.filled_notional).sum();
     assert_eq!(filled, 351_672_830_359);
     let mark: u64 = rows

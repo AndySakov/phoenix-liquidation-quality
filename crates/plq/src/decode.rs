@@ -29,18 +29,18 @@ pub struct Market {
     pub quote_lot_decimals: u8,
 }
 
-/// Best bid and ask in ticks from the last price update for the market before the
-/// liquidation event, i.e. the book the fill left behind.
+/// Best bid and ask in ticks from the market's price update emitted with the fill, i.e. the
+/// book the fill left behind.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BookAfter {
     pub best_bid_ticks: Option<u64>,
     pub best_ask_ticks: Option<u64>,
 }
 
-/// Phoenix's own mark and spot (oracle) price in ticks from the first market summary after
-/// the liquidation event.
+/// Phoenix's own mark and spot (oracle) price in ticks from the market summary emitted with
+/// the fill. Phoenix does not emit one in every liquidation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SummaryAfter {
+pub struct Summary {
     pub mark_ticks: u64,
     pub spot_ticks: u64,
 }
@@ -68,7 +68,7 @@ pub struct Liquidation {
     pub liquidation_fee_bps: u16,
     pub fee_charged: u64,
     pub book_after: Option<BookAfter>,
-    pub summary_after: Option<SummaryAfter>,
+    pub summary: Option<Summary>,
 }
 
 /// All Phoenix market events emitted through self-CPI in `tx`, in order.
@@ -101,14 +101,17 @@ pub fn liquidations(sig: &str, tx: &RawTx) -> Result<Vec<Liquidation>> {
     let evs = events(tx)?;
     let mut out = Vec::new();
     let mut header: Option<&MarketEventHeader> = None;
-    let mut order: Option<(Side, Option<u64>)> = None;
+    let mut order: Option<(usize, Side, Option<u64>)> = None;
     for (i, ev) in evs.iter().enumerate() {
         match ev {
             MarketEvent::Header(h) => {
                 header = Some(h);
                 order = None;
             }
-            MarketEvent::OrderPacket(op) => order = Some(order_side(&op.order_packet.kind)),
+            MarketEvent::OrderPacket(op) => {
+                let (side, limit) = order_side(&op.order_packet.kind);
+                order = Some((i, side, limit));
+            }
             MarketEvent::LiquidationWithFee(l) => {
                 let h = header.ok_or_else(|| anyhow!("{sig}: liquidation before any header"))?;
                 if h.asset_id != l.asset_id {
@@ -118,25 +121,26 @@ pub fn liquidations(sig: &str, tx: &RawTx) -> Result<Vec<Liquidation>> {
                         h.asset_id
                     );
                 }
-                let (side, limit_ticks) =
+                let (order_at, side, limit_ticks) =
                     order.ok_or_else(|| anyhow!("{sig}: liquidation without an order packet"))?;
                 let block_time = tx
                     .block_time
                     .ok_or_else(|| anyhow!("{sig}: transaction has no blockTime"))?;
-                let book_after = evs[..i].iter().rev().find_map(|e| match e {
+                // Phoenix emits the fill's events between its order packet and the
+                // LiquidationWithFee: OrderPacket, fills, PricesUpdated, [MarketSummary].
+                let fill_events = &evs[order_at + 1..i];
+                let book_after = fill_events.iter().rev().find_map(|e| match e {
                     MarketEvent::PricesUpdated(p) if p.asset_id == l.asset_id => Some(BookAfter {
                         best_bid_ticks: p.new_best_bid.map(|t| t.as_inner()),
                         best_ask_ticks: p.new_best_ask.map(|t| t.as_inner()),
                     }),
                     _ => None,
                 });
-                let summary_after = evs[i + 1..].iter().find_map(|e| match e {
-                    MarketEvent::MarketSummary(m) if m.asset_id == l.asset_id => {
-                        Some(SummaryAfter {
-                            mark_ticks: m.mark_price.as_inner(),
-                            spot_ticks: m.spot_price.as_inner(),
-                        })
-                    }
+                let summary = fill_events.iter().rev().find_map(|e| match e {
+                    MarketEvent::MarketSummary(m) if m.asset_id == l.asset_id => Some(Summary {
+                        mark_ticks: m.mark_price.as_inner(),
+                        spot_ticks: m.spot_price.as_inner(),
+                    }),
                     _ => None,
                 });
                 out.push(Liquidation {
@@ -163,7 +167,7 @@ pub fn liquidations(sig: &str, tx: &RawTx) -> Result<Vec<Liquidation>> {
                     liquidation_fee_bps: l.liquidation_fee_bps,
                     fee_charged: l.fee_charged.as_inner(),
                     book_after,
-                    summary_after,
+                    summary,
                 });
             }
             _ => {}
