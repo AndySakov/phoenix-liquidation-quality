@@ -227,7 +227,8 @@ impl Client {
     }
 
     /// Cached response, else fetch and cache it. `None` means CoinGecko answered 404, which is
-    /// cached too.
+    /// cached too, so offline runs reproduce it. A 404 cached for a pool or token that was not
+    /// yet indexed stays until its file is deleted.
     pub fn get<T: DeserializeOwned>(&mut self, ep: &Endpoint) -> Result<Option<T>> {
         ep.validate()?;
         let path = self.cache.join(ep.cache_name());

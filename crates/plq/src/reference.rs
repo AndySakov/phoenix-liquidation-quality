@@ -164,20 +164,22 @@ fn solana_native_mint(client: &mut Client, coin_id: &str) -> Result<Option<Strin
     }))
 }
 
-/// The 1-minute candle containing `t`, from the hour of candles ending at the next full hour.
+/// The 1-minute candle containing `t`. Candles are fetched an hour at a time, ending at the
+/// first full hour at or after the fill's minute: `before_timestamp` is inclusive, so a fill in
+/// minute :00 asks for the hour ending at that minute.
 pub fn pool_minute(
     client: &mut Client,
     pool: &str,
     token: TokenSide,
     t: i64,
 ) -> Result<Option<Candle>> {
+    let minute = t.div_euclid(60) * 60;
     let ohlcv: Option<Ohlcv> = client.get(&Endpoint::PoolMinutes {
         network: SOLANA.into(),
         pool: pool.into(),
-        before: (t.div_euclid(3600) + 1) * 3600,
+        before: hour_ending_at_or_after(minute),
         token,
     })?;
-    let minute = t.div_euclid(60) * 60;
     Ok(ohlcv.and_then(|o| {
         o.data
             .attributes
@@ -193,6 +195,10 @@ pub fn pool_minute(
                 volume: r[5],
             })
     }))
+}
+
+pub fn hour_ending_at_or_after(t: i64) -> i64 {
+    -(-t).div_euclid(3600) * 3600
 }
 
 /// Whole UTC days covering every fill, as `(from, to)` unix seconds.

@@ -6,8 +6,8 @@ use plq::{
     coingecko::{Access, Client, Endpoint, MarketChart, PhoenixTickers, TokenSide},
     decode::liquidations,
     reference::{
-        Candle, FillRef, MarketRef, PricePoint, Tier, WSOL_MINT, attach, nearest_point,
-        pool_minute, resolve_market,
+        Candle, FillRef, MarketRef, PricePoint, Tier, WSOL_MINT, attach, hour_ending_at_or_after,
+        nearest_point, pool_minute, resolve_market,
     },
     rpc::TxCache,
 };
@@ -67,6 +67,12 @@ fn api_key_never_appears_in_urls_cache_names_or_debug_output() {
         Endpoint::TokenPools {
             network: "solana".into(),
             mint: WSOL_MINT.into(),
+        },
+        Endpoint::PoolMinutes {
+            network: "solana".into(),
+            pool: "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE".into(),
+            before: 1795492800,
+            token: TokenSide::Base,
         },
     ];
     for ep in &eps {
@@ -168,6 +174,23 @@ fn sol_fill_gets_its_pool_minute_candle() {
 }
 
 #[test]
+fn a_fill_in_minute_zero_gets_its_candle() {
+    assert_eq!(hour_ending_at_or_after(1796252400), 1796252400);
+    assert_eq!(hour_ending_at_or_after(1796252460), 1796256000);
+    let candle = pool_minute(
+        &mut offline(),
+        "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+        TokenSide::Base,
+        1796252416,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(candle.t, 1796252400);
+    assert_eq!(candle.low, 71.30162860840186);
+    assert_eq!(candle.high, 71.4487358358274);
+}
+
+#[test]
 fn nearest_hourly_point_is_taken_within_ninety_minutes_only() {
     let chart = MarketChart {
         prices: vec![[3_600_000.0, 10.0], [7_200_000.0, 11.0]],
@@ -203,7 +226,7 @@ fn offline_cache_miss_is_an_error_naming_the_file() {
 }
 
 #[test]
-fn plan_sample_gets_57_tier_a_candles() {
+fn plan_sample_gets_58_tier_a_candles() {
     let sigs = fs::read_to_string(data().join("sample_sigs.txt")).unwrap();
     let cache = TxCache::new(data().join("tx"));
     let liqs = sigs
@@ -225,8 +248,8 @@ fn plan_sample_gets_57_tier_a_candles() {
     assert_eq!(
         by_tier,
         BTreeMap::from([
-            ((Tier::A, false), 2),
-            ((Tier::A, true), 57),
+            ((Tier::A, false), 1),
+            ((Tier::A, true), 58),
             ((Tier::B, true), 142),
             ((Tier::C, false), 46),
             ((Tier::D, false), 2),
@@ -262,29 +285,36 @@ fn plan_sample_gets_57_tier_a_candles() {
 
 #[test]
 fn identifiers_that_could_escape_the_cache_dir_are_refused() {
-    let mut c = Client::new(Access::Keyless, data().join("cg"), false);
-    for ep in [
-        Endpoint::Coin {
-            id: "../../etc/passwd".into(),
-        },
-        Endpoint::TokenPools {
-            network: "solana".into(),
-            mint: "a/b".into(),
-        },
-        Endpoint::PoolMinutes {
-            network: "..".into(),
-            pool: "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE".into(),
-            before: 0,
-            token: TokenSide::Base,
-        },
-    ] {
-        assert!(c.get::<serde_json::Value>(&ep).is_err(), "{ep:?}");
+    let cases = [
+        (
+            Endpoint::Coin {
+                id: "../../etc/passwd".into(),
+            },
+            "refusing coin id \"../../etc/passwd\"",
+        ),
+        (
+            Endpoint::TokenPools {
+                network: "solana".into(),
+                mint: "a/b".into(),
+            },
+            "refusing mint \"a/b\"",
+        ),
+        (
+            Endpoint::PoolMinutes {
+                network: "..".into(),
+                pool: "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE".into(),
+                before: 0,
+                token: TokenSide::Base,
+            },
+            "refusing network \"..\"",
+        ),
+    ];
+    let mut c = offline();
+    for (ep, msg) in cases {
+        let err = c.get::<serde_json::Value>(&ep).unwrap_err().to_string();
+        assert_eq!(
+            err,
+            format!("{msg}: only ASCII letters, digits, '-' and '_' are allowed")
+        );
     }
-    assert_eq!(
-        Endpoint::Coin { id: "../x".into() }
-            .validate()
-            .unwrap_err()
-            .to_string(),
-        "refusing coin id \"../x\": only ASCII letters, digits, '-' and '_' are allowed"
-    );
 }
