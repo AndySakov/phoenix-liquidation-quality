@@ -9,7 +9,9 @@ use std::{
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use plq::{
-    decode,
+    coingecko::{self, Access},
+    decode::{self, Liquidation},
+    reference,
     rpc::{Rpc, TxCache},
 };
 
@@ -46,6 +48,19 @@ enum Cmd {
         sigs: PathBuf,
         #[arg(long, default_value = "data/tx")]
         cache: PathBuf,
+        /// Fail on a cache miss instead of fetching.
+        #[arg(long)]
+        offline: bool,
+    },
+    /// Attach a CoinGecko reference to each liquidation; fills as JSON lines on stdout.
+    Refs {
+        /// `plq liqs` output.
+        liqs: PathBuf,
+        #[arg(long, default_value = "data/cg")]
+        cache: PathBuf,
+        /// Where to write the market-to-reference mapping.
+        #[arg(long, default_value = "data/markets.json")]
+        markets_out: PathBuf,
         /// Fail on a cache miss instead of fetching.
         #[arg(long)]
         offline: bool,
@@ -118,6 +133,38 @@ fn main() -> Result<()> {
             if failed > 0 {
                 bail!("{failed} transactions failed to decode");
             }
+        }
+        Cmd::Refs {
+            liqs,
+            cache,
+            markets_out,
+            offline,
+        } => {
+            let access = Access::from_env();
+            if matches!(access, Access::Keyless) {
+                eprintln!(
+                    "{} is unset: using the {}",
+                    coingecko::KEY_ENV,
+                    access.label()
+                );
+            }
+            let text =
+                fs::read_to_string(&liqs).with_context(|| format!("read {}", liqs.display()))?;
+            let rows = text
+                .lines()
+                .filter(|l| !l.trim().is_empty())
+                .map(serde_json::from_str::<Liquidation>)
+                .collect::<Result<Vec<_>, _>>()
+                .context("parse liquidations")?;
+            let mut client = coingecko::Client::new(access, cache, offline);
+            let (markets, fills) = reference::attach(&mut client, rows)?;
+            fs::write(&markets_out, serde_json::to_string_pretty(&markets)? + "\n")?;
+            let mut out = BufWriter::new(io::stdout().lock());
+            for f in &fills {
+                serde_json::to_writer(&mut out, f)?;
+                writeln!(out)?;
+            }
+            out.flush()?;
         }
     }
     Ok(())
