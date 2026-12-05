@@ -186,8 +186,8 @@ const num = x => x.toLocaleString("en-US");
 const px = x => { const a = Math.abs(x); const d = a >= 1000 ? 1 : a >= 1 ? 3 : a >= 0.01 ? 5 : 8; return x.toFixed(d); };
 const date = t => new Date(t * 1000).toISOString().slice(0, 10);
 const when = t => new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC";
-const tx = sig => `<a href="https://solscan.io/tx/${sig}" target="_blank" rel="noopener">${sig.slice(0, 8)}…</a>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const tx = sig => `<a href="https://solscan.io/tx/${esc(encodeURIComponent(sig))}" target="_blank" rel="noopener">${esc(sig.slice(0, 8))}…</a>`;
 
 function el(name, attrs = {}, parent) {
   const e = document.createElementNS(NS, name);
@@ -311,7 +311,7 @@ function drilldown(host, d) {
   if (f.phoenix_spot_px) hline(f.phoenix_spot_px, "var(--ink-2)", "Oracle");
   const dot = el("circle", { cx: x(f.t), cy: y(f.fill_px), r: 6, fill: "var(--s3)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
   el("text", { x: x(f.t) + 10, y: y(f.fill_px) + 16, style: "fill:var(--ink)" }, svg).textContent = `Fill ${px(f.fill_px)}`;
-  hover(dot, () => `<b>Liquidation fill</b><br>${when(f.t)}<br>${f.side} ${num(f.base_units)} ${esc(f.symbol)} at ${px(f.fill_px)}<br>${bps(f.bps)} bps vs mark`);
+  hover(dot, () => `<b>Liquidation fill</b><br>${when(f.t)}<br>${esc(f.side)} ${num(f.base_units)} ${esc(f.symbol)} at ${px(f.fill_px)}<br>${bps(f.bps)} bps vs mark`);
 }
 
 function table(host, cols, rows, sortKey) {
@@ -339,7 +339,7 @@ const worst = R.fills.reduce((a, f) => f.bps > a.bps ? f : a);
 const tiles = [
   ["Liquidation fills", num(S.n), `${usdC(S.notional_usd)} notional`],
   ["Median vs mark", bps(S.median_bps) + " bps", `p90 ${bps(S.p90_bps)} bps`],
-  ["Worst fill vs mark", bps(S.worst_bps) + " bps", `${worst.symbol}, ${date(worst.t)}`],
+  ["Worst fill vs mark", bps(S.worst_bps) + " bps", `${esc(worst.symbol)}, ${date(worst.t)}`],
   ["Total worse than mark", usd(S.loss_usd), `${num(S.better_than_mark)} fills were better than mark`],
   ["Judged against CoinGecko spot", num(band.judged), `${(100 * band.judged / S.n).toFixed(0)}% of fills (tier A)`],
   ["Beyond the CoinGecko band", usd(band.beyond_adj_usd, 2), `${num(band.outside_adj ?? band.outside)} fills outside the spot minute, basis-adjusted`],
@@ -404,7 +404,7 @@ const cgLink = sym => { const r = refOf[sym] || {};
 const worstRows = R.fills.slice().sort((a, b) => b.bps - a.bps).slice(0, 20);
 document.getElementById("worst").innerHTML =
   "<thead><tr><th class='l'>Time</th><th class='l'>Market</th><th class='l'>Side</th><th>Notional</th><th>vs mark, bps</th><th>Fill</th><th>Mark</th><th>Worse than mark</th><th>Beyond band, bps</th><th class='l'>Tx</th></tr></thead><tbody>" +
-  worstRows.map(f => `<tr><td class="l">${when(f.t)}</td><td class="l">${cgLink(f.symbol)} <span class="sub">${f.tier}</span></td><td class="l">${f.side}</td>` +
+  worstRows.map(f => `<tr><td class="l">${when(f.t)}</td><td class="l">${cgLink(f.symbol)} <span class="sub">${esc(f.tier)}</span></td><td class="l">${esc(f.side)}</td>` +
     `<td>${usd(f.notional_usd)}</td><td>${bps(f.bps)}</td><td>${px(f.fill_px)}</td><td>${px(f.mark_px)}</td><td>${usd(f.loss_usd, 2)}</td>` +
     `<td>${f.band ? bps(f.band.beyond_adj_bps) : "–"}</td><td class="l">${tx(f.sig)}</td></tr>`).join("") + "</tbody>";
 
@@ -412,7 +412,7 @@ document.getElementById("worst").innerHTML =
 const m = R.markets.map(x => ({ ...x, b: x.band }));
 table(document.getElementById("markets"), [
   { key: "symbol", name: "Market", l: true, cell: r => cgLink(r.symbol), sort: r => r.symbol },
-  { key: "tier", name: "Tier", l: true, cell: r => r.tier, sort: r => r.tier },
+  { key: "tier", name: "Tier", l: true, cell: r => esc(r.tier), sort: r => r.tier },
   { key: "n", name: "Fills", cell: r => num(r.n), sort: r => r.n },
   { key: "med", name: "Median bps", cell: r => bps(r.median_bps), sort: r => r.median_bps },
   { key: "p90", name: "p90 bps", cell: r => bps(r.p90_bps), sort: r => r.p90_bps },
