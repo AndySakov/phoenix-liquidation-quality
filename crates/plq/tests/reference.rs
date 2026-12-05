@@ -7,7 +7,7 @@ use plq::{
     decode::liquidations,
     reference::{
         Candle, FillRef, MarketRef, PricePoint, Tier, WSOL_MINT, attach, hour_ending_at_or_after,
-        nearest_point, pool_minute, resolve_market,
+        nearest_point, pool_minute, resolve_market, tokens_per_unit,
     },
     rpc::TxCache,
 };
@@ -317,4 +317,57 @@ fn identifiers_that_could_escape_the_cache_dir_are_refused() {
             format!("{msg}: only ASCII letters, digits, '-' and '_' are allowed")
         );
     }
+}
+
+const KPEPE: &str =
+    "4n79qbiptdGoficuELQoFN3pyVcCQBk7FeXfeR1FAd8dfDJai9SBuXH1uREUF6ZcqU5m89tKDmTZXM3m7MGfQ8HP";
+const KBONK: &str =
+    "4TDpRU4htc4teBuJfZvR3eJn9c8Uq4g3m4UHxrfHrZeQrxGqU2aasBNRjYqDZDvshFrAdHPpUiTQ8vNJj3YxD6mj";
+
+#[test]
+fn per_thousand_markets_match_their_coingecko_ticker_and_scale_its_price() {
+    let cache = TxCache::new(data().join("tx"));
+    let liqs = [KPEPE, KBONK]
+        .iter()
+        .flat_map(|s| liquidations(s, &cache.get(s).unwrap().unwrap()).unwrap())
+        .collect();
+    let (markets, fills) = attach(&mut offline(), liqs).unwrap();
+    let units: Vec<(&str, u32)> = markets
+        .iter()
+        .map(|m| (m.symbol.as_str(), m.tokens_per_unit))
+        .collect();
+    assert_eq!(units, vec![("kBONK", 1), ("kPEPE", 1000)]);
+    // Phoenix kPEPE mark was 0.003736 per thousand PEPE; CoinGecko's pepe was 3.67e-6 per token.
+    assert_eq!(
+        fills[0].reference,
+        FillRef::CoinHourly {
+            coin_id: "pepe".into(),
+            point: Some(PricePoint {
+                t: 1796094000,
+                price_usd: 0.0036704252142417144
+            })
+        }
+    );
+    // kBONK maps to CoinGecko's 1000bonk, already priced per thousand.
+    assert_eq!(
+        fills[1].reference,
+        FillRef::CoinHourly {
+            coin_id: "1000bonk".into(),
+            point: Some(PricePoint {
+                t: 1795845600,
+                price_usd: 0.002099109558401125
+            })
+        }
+    );
+}
+
+#[test]
+fn only_lowercase_k_markets_on_per_token_coins_are_scaled() {
+    assert_eq!(tokens_per_unit("kPEPE", Some("pepe")), 1000);
+    assert_eq!(tokens_per_unit("kSHIB", Some("shiba-inu")), 1000);
+    assert_eq!(tokens_per_unit("kBONK", Some("1000bonk")), 1);
+    assert_eq!(tokens_per_unit("KLAC", None), 1);
+    assert_eq!(tokens_per_unit("kPEPE", None), 1);
+    assert_eq!(tokens_per_unit("k", Some("x")), 1);
+    assert_eq!(tokens_per_unit("SOL", Some("solana")), 1);
 }
