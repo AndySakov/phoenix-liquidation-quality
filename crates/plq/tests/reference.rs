@@ -371,3 +371,34 @@ fn only_lowercase_k_markets_on_per_token_coins_are_scaled() {
     assert_eq!(tokens_per_unit("k", Some("x")), 1);
     assert_eq!(tokens_per_unit("SOL", Some("solana")), 1);
 }
+
+#[test]
+fn full_keeper_window_resolves_offline_from_the_committed_cache() {
+    let sigs = fs::read_to_string(data().join("keeper_sigs.txt")).unwrap();
+    let cache = TxCache::new(data().join("tx"));
+    let liqs = sigs
+        .lines()
+        .flat_map(|s| liquidations(s, &cache.get(s).unwrap().unwrap()).unwrap())
+        .collect();
+    let (markets, fills) = attach(&mut offline(), liqs).unwrap();
+    assert_eq!(markets.len(), 69);
+    let mut by_tier: BTreeMap<(Tier, bool), usize> = BTreeMap::new();
+    for f in &fills {
+        let has_data = match &f.reference {
+            FillRef::PoolMinute { candle, .. } => candle.is_some(),
+            FillRef::CoinHourly { point, .. } => point.is_some(),
+            FillRef::PhoenixOracle { .. } | FillRef::Unmapped => false,
+        };
+        *by_tier.entry((f.tier, has_data)).or_default() += 1;
+    }
+    assert_eq!(
+        by_tier,
+        BTreeMap::from([
+            ((Tier::A, false), 6),
+            ((Tier::A, true), 404),
+            ((Tier::B, true), 1039),
+            ((Tier::C, false), 316),
+            ((Tier::D, false), 17),
+        ])
+    );
+}
