@@ -11,7 +11,8 @@ use clap::{Parser, Subcommand};
 use plq::{
     coingecko::{self, Access},
     decode::{self, Liquidation},
-    reference,
+    reference::{self, Fill, MarketEntry},
+    report,
     rpc::{Rpc, TxCache},
 };
 
@@ -64,6 +65,15 @@ enum Cmd {
         /// Fail on a cache miss instead of fetching.
         #[arg(long)]
         offline: bool,
+    },
+    /// Score fills against mark and reference; write the report and print the tables.
+    Report {
+        /// `plq refs` output.
+        fills: PathBuf,
+        #[arg(long, default_value = "data/markets.json")]
+        markets: PathBuf,
+        #[arg(long, default_value = "data/report.json")]
+        out: PathBuf,
     },
 }
 
@@ -148,14 +158,7 @@ fn main() -> Result<()> {
                     access.label()
                 );
             }
-            let text =
-                fs::read_to_string(&liqs).with_context(|| format!("read {}", liqs.display()))?;
-            let rows = text
-                .lines()
-                .filter(|l| !l.trim().is_empty())
-                .map(serde_json::from_str::<Liquidation>)
-                .collect::<Result<Vec<_>, _>>()
-                .context("parse liquidations")?;
+            let rows: Vec<Liquidation> = read_jsonl(&liqs)?;
             let mut client = coingecko::Client::new(access, cache, offline);
             let (markets, fills) = reference::attach(&mut client, rows)?;
             fs::write(&markets_out, serde_json::to_string_pretty(&markets)? + "\n")?;
@@ -166,6 +169,31 @@ fn main() -> Result<()> {
             }
             out.flush()?;
         }
+        Cmd::Report {
+            fills,
+            markets,
+            out,
+        } => {
+            let fills: Vec<Fill> = read_jsonl(&fills)?;
+            let markets: Vec<MarketEntry> = serde_json::from_str(
+                &fs::read_to_string(&markets)
+                    .with_context(|| format!("read {}", markets.display()))?,
+            )?;
+            let r = report::build(&fills, markets)?;
+            fs::write(&out, serde_json::to_string(&r)?)?;
+            print!("{}", report::table(&r));
+        }
     }
     Ok(())
+}
+
+fn read_jsonl<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> Result<Vec<T>> {
+    let text = fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
+    text.lines()
+        .filter(|l| !l.trim().is_empty())
+        .enumerate()
+        .map(|(i, l)| {
+            serde_json::from_str(l).with_context(|| format!("{}:{}", path.display(), i + 1))
+        })
+        .collect()
 }
