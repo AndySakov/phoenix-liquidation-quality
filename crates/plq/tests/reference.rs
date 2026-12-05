@@ -1,0 +1,261 @@
+#![allow(clippy::unwrap_used)]
+
+use std::{collections::BTreeMap, fs, path::PathBuf};
+
+use plq::{
+    coingecko::{Access, Client, Endpoint, MarketChart, PhoenixTickers, TokenSide},
+    decode::liquidations,
+    reference::{
+        Candle, FillRef, MarketRef, PricePoint, Tier, WSOL_MINT, attach, nearest_point,
+        pool_minute, resolve_market,
+    },
+    rpc::TxCache,
+};
+
+fn data() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data")
+}
+
+fn offline() -> Client {
+    Client::new(Access::Keyless, data().join("cg"), true)
+}
+
+fn tickers(c: &mut Client) -> PhoenixTickers {
+    c.get(&Endpoint::PhoenixTickers).unwrap().unwrap()
+}
+
+fn demo() -> Access {
+    Access::demo("test-key-value-1234")
+}
+
+#[test]
+fn onchain_requests_go_to_geckoterminal_without_a_key_and_to_coingecko_with_one() {
+    let ep = Endpoint::PoolMinutes {
+        network: "solana".into(),
+        pool: "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE".into(),
+        before: 1795492800,
+        token: TokenSide::Base,
+    };
+    let path = "/networks/solana/pools/Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE/ohlcv/minute?aggregate=1&before_timestamp=1795492800&limit=60&currency=usd&token=base";
+    assert_eq!(
+        ep.url(&Access::Keyless),
+        format!("https://api.geckoterminal.com/api/v2{path}")
+    );
+    assert_eq!(
+        ep.url(&demo()),
+        format!("https://api.coingecko.com/api/v3/onchain{path}")
+    );
+    assert_eq!(
+        Endpoint::PhoenixTickers.url(&Access::Keyless),
+        "https://api.coingecko.com/api/v3/derivatives/exchanges/phoenix?include_tickers=all"
+    );
+}
+
+#[test]
+fn api_key_never_appears_in_urls_cache_names_or_debug_output() {
+    let access = demo();
+    let eps = [
+        Endpoint::PhoenixTickers,
+        Endpoint::Coin {
+            id: "solana".into(),
+        },
+        Endpoint::CoinChartRange {
+            id: "bitcoin".into(),
+            from: 1,
+            to: 2,
+        },
+        Endpoint::TokenPools {
+            network: "solana".into(),
+            mint: WSOL_MINT.into(),
+        },
+    ];
+    for ep in &eps {
+        assert!(!ep.url(&access).contains("test-key-value-1234"));
+        assert!(!ep.cache_name().contains("test-key-value-1234"));
+    }
+    assert_eq!(format!("{access:?}"), "Demo(ApiKey(<redacted>))");
+}
+
+#[test]
+fn cache_names_match_the_recorded_prototype_files() {
+    let ep = Endpoint::PoolMinutes {
+        network: "solana".into(),
+        pool: "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE".into(),
+        before: 1795492800,
+        token: TokenSide::Base,
+    };
+    assert_eq!(
+        ep.cache_name(),
+        "ohlcv_Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE_1795492800_base.json"
+    );
+    assert_eq!(
+        Endpoint::Coin {
+            id: "the-black-bull".into()
+        }
+        .cache_name(),
+        "coin_the-black-bull.json"
+    );
+    assert_eq!(
+        Endpoint::TokenPools {
+            network: "solana".into(),
+            mint: WSOL_MINT.into()
+        }
+        .cache_name(),
+        "pools_So11111111111111111111111111111111111111112.json"
+    );
+}
+
+#[test]
+fn markets_resolve_to_the_plan_tiers() {
+    let mut c = offline();
+    let t = tickers(&mut c);
+    assert_eq!(t.tickers.len(), 116);
+    let r = |c: &mut Client, s: &str| resolve_market(c, &t, s).unwrap();
+    assert_eq!(
+        r(&mut c, "ANSEM"),
+        MarketRef::SolanaPool {
+            coin_id: "the-black-bull".into(),
+            mint: "9cRCn9rGT8V2imeM2BaKs13yhMEais3ruM3rPvTGpump".into(),
+            pool: "FnzKY6x7entQ1eR3D225dQyT7ybfka4PskBMQhb8L3CC".into(),
+            token: TokenSide::Base,
+        }
+    );
+    assert_eq!(
+        r(&mut c, "SOL"),
+        MarketRef::SolanaPool {
+            coin_id: "solana".into(),
+            mint: WSOL_MINT.into(),
+            pool: "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE".into(),
+            token: TokenSide::Base,
+        }
+    );
+    assert_eq!(
+        r(&mut c, "BTC"),
+        MarketRef::CoinHourly {
+            coin_id: "bitcoin".into()
+        }
+    );
+    assert_eq!(
+        r(&mut c, "HYPE"),
+        MarketRef::CoinHourly {
+            coin_id: "hyperliquid".into()
+        }
+    );
+    assert_eq!(
+        r(&mut c, "ANT"),
+        MarketRef::Rwa {
+            rwa_id: "anthropic".into()
+        }
+    );
+    assert_eq!(r(&mut c, "EURUSD"), MarketRef::Unmapped);
+    assert_eq!(r(&mut c, "NOT-A-MARKET"), MarketRef::Unmapped);
+}
+
+#[test]
+fn sol_fill_gets_its_pool_minute_candle() {
+    let candle = pool_minute(
+        &mut offline(),
+        "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+        TokenSide::Base,
+        1795489527,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(candle.t, 1795489500);
+    assert_eq!(candle.low, 70.359829608126);
+    assert_eq!(candle.high, 71.1250198774427);
+    assert_eq!(candle.close, 70.69185236505749);
+}
+
+#[test]
+fn nearest_hourly_point_is_taken_within_ninety_minutes_only() {
+    let chart = MarketChart {
+        prices: vec![[3_600_000.0, 10.0], [7_200_000.0, 11.0]],
+    };
+    assert_eq!(
+        nearest_point(&chart, 5_000),
+        Some(PricePoint {
+            t: 3600,
+            price_usd: 10.0
+        })
+    );
+    assert_eq!(
+        nearest_point(&chart, 5_500),
+        Some(PricePoint {
+            t: 7200,
+            price_usd: 11.0
+        })
+    );
+    assert_eq!(nearest_point(&chart, 7200 + 5401), None);
+}
+
+#[test]
+fn offline_cache_miss_is_an_error_naming_the_file() {
+    let err = offline()
+        .get::<serde_json::Value>(&Endpoint::Coin {
+            id: "no-such-coin".into(),
+        })
+        .unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "coin_no-such-coin.json is not cached and offline mode is set"
+    );
+}
+
+#[test]
+fn plan_sample_gets_57_tier_a_candles() {
+    let sigs = fs::read_to_string(data().join("sample_sigs.txt")).unwrap();
+    let cache = TxCache::new(data().join("tx"));
+    let liqs = sigs
+        .lines()
+        .flat_map(|s| liquidations(s, &cache.get(s).unwrap().unwrap()).unwrap())
+        .collect();
+    let (markets, fills) = attach(&mut offline(), liqs).unwrap();
+    assert_eq!(markets.len(), 33);
+
+    let mut by_tier: BTreeMap<(Tier, bool), usize> = BTreeMap::new();
+    for f in &fills {
+        let has_data = match &f.reference {
+            FillRef::PoolMinute { candle, .. } => candle.is_some(),
+            FillRef::CoinHourly { point, .. } => point.is_some(),
+            FillRef::PhoenixOracle { .. } | FillRef::Unmapped => false,
+        };
+        *by_tier.entry((f.tier, has_data)).or_default() += 1;
+    }
+    assert_eq!(
+        by_tier,
+        BTreeMap::from([
+            ((Tier::A, false), 2),
+            ((Tier::A, true), 57),
+            ((Tier::B, true), 142),
+            ((Tier::C, false), 46),
+            ((Tier::D, false), 2),
+        ])
+    );
+
+    let btc = fills
+        .iter()
+        .find(|f| f.liq.sig.starts_with("27b8GPwjEp9C"))
+        .unwrap();
+    assert_eq!(
+        btc.reference,
+        FillRef::CoinHourly {
+            coin_id: "bitcoin".into(),
+            point: Some(PricePoint {
+                t: 1795485600,
+                price_usd: 61032.67411272092
+            })
+        }
+    );
+    let sol = fills
+        .iter()
+        .find(|f| f.liq.sig.starts_with("TsXgCEYjiXiS"))
+        .unwrap();
+    assert!(matches!(
+        sol.reference,
+        FillRef::PoolMinute {
+            candle: Some(Candle { t: 1795489500, .. }),
+            ..
+        }
+    ));
+}
