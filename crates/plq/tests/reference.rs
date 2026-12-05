@@ -259,3 +259,32 @@ fn plan_sample_gets_57_tier_a_candles() {
         }
     ));
 }
+
+#[test]
+fn identifiers_that_could_escape_the_cache_dir_are_refused() {
+    let mut c = Client::new(Access::Keyless, data().join("cg"), false);
+    for ep in [
+        Endpoint::Coin {
+            id: "../../etc/passwd".into(),
+        },
+        Endpoint::TokenPools {
+            network: "solana".into(),
+            mint: "a/b".into(),
+        },
+        Endpoint::PoolMinutes {
+            network: "..".into(),
+            pool: "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE".into(),
+            before: 0,
+            token: TokenSide::Base,
+        },
+    ] {
+        assert!(c.get::<serde_json::Value>(&ep).is_err(), "{ep:?}");
+    }
+    assert_eq!(
+        Endpoint::Coin { id: "../x".into() }
+            .validate()
+            .unwrap_err()
+            .to_string(),
+        "refusing coin id \"../x\": only ASCII letters, digits, '-' and '_' are allowed"
+    );
+}

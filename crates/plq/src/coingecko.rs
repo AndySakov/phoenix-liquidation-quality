@@ -99,7 +99,34 @@ pub enum Endpoint {
     },
 }
 
+/// Identifiers come from API responses and end up in URLs and cache file names, so only
+/// ASCII letters, digits, `-` and `_` are accepted.
+fn check_id(field: &str, v: &str) -> Result<()> {
+    let ok = !v.is_empty()
+        && v.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    if !ok {
+        bail!("refusing {field} {v:?}: only ASCII letters, digits, '-' and '_' are allowed");
+    }
+    Ok(())
+}
+
 impl Endpoint {
+    pub fn validate(&self) -> Result<()> {
+        match self {
+            Endpoint::PhoenixTickers => Ok(()),
+            Endpoint::Coin { id } | Endpoint::CoinChartRange { id, .. } => check_id("coin id", id),
+            Endpoint::TokenPools { network, mint } => {
+                check_id("network", network)?;
+                check_id("mint", mint)
+            }
+            Endpoint::PoolMinutes { network, pool, .. } => {
+                check_id("network", network)?;
+                check_id("pool", pool)
+            }
+        }
+    }
+
     fn onchain(&self) -> bool {
         matches!(
             self,
@@ -202,6 +229,7 @@ impl Client {
     /// Cached response, else fetch and cache it. `None` means CoinGecko answered 404, which is
     /// cached too.
     pub fn get<T: DeserializeOwned>(&mut self, ep: &Endpoint) -> Result<Option<T>> {
+        ep.validate()?;
         let path = self.cache.join(ep.cache_name());
         let bytes = match fs::read(&path) {
             Ok(b) => b,
