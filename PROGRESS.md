@@ -5,7 +5,7 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 | # | Item | State |
 |---|---|---|
 | 1 | Rust workspace and CI (fmt, clippy -D warnings, test; no network in tests) | done (#1) |
-| 2 | Liquidation scanner ported from phoenix-spike: library, `plq` CLI, cached tx fixtures, tests | in review |
+| 2 | Liquidation scanner ported from phoenix-spike: library, `plq` CLI, cached tx fixtures, tests | done (#2) |
 | 3 | CoinGecko reference prices per the plan's tiers, cached to disk, tests on recorded fixtures | in review |
 | 4 | Scoring: bps vs mark and vs reference, per market and over time; reproduce the plan's numbers | todo |
 | 5 | Static dashboard: one generated HTML page | todo |
