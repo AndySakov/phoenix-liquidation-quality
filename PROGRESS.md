@@ -7,7 +7,7 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 | 1 | Rust workspace and CI (fmt, clippy -D warnings, test; no network in tests) | done (#1) |
 | 2 | Liquidation scanner ported from phoenix-spike: library, `plq` CLI, cached tx fixtures, tests | done (#2) |
 | 3 | CoinGecko reference prices per the plan's tiers, cached to disk, tests on recorded fixtures | done (#4) |
-| 4 | Scoring: bps vs mark and vs reference, per market and over time; reproduce the plan's numbers | in review |
+| 4 | Scoring: bps vs mark and vs reference, per market and over time; reproduce the plan's numbers | done (#5) |
 | 5 | Static dashboard: one generated HTML page | todo |
 | 6 | README for judges, docs/submission.md | todo |
 
@@ -26,6 +26,7 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 - Phoenix's own spot price at the fill (`MarketSummary.spot_price`) exists for only 122 of the 249 sample fills: Phoenix emits a `MarketSummary` in about half the liquidation transactions. The basis adjustment (plan section 2) can only use it where present. `PricesUpdated.new_exchange_spot_price` might cover more; unverified (it is `None` in the BTC fixture).
 - The spike printed only the post-fill book, not spot, despite plan section 1 step 3.
 - Tests never touch the network. RPC and CoinGecko calls happen only in CLI commands and read from or write to the on-disk cache.
+- `data/keeper_sigs.txt` lists the keeper's 1,786 successful transactions from 2026-11-24 02:22 to 2026-12-04 20:36 UTC (the two signature pages the spike fetched); all are cached in `data/tx/` and their CoinGecko references in `data/cg/`, so the full pipeline runs offline. Older keeper history was not fetched.
 - Phoenix per-thousand markets (`kPEPE`, `kSHIB`, `kBONK`) match CoinGecko tickers case-insensitively; their reference prices are scaled by `tokens_per_unit` (1000 unless the coin id already starts with `1000`).
 
 ## Follow-ups
