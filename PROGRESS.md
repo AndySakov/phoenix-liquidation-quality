@@ -6,8 +6,8 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 |---|---|---|
 | 1 | Rust workspace and CI (fmt, clippy -D warnings, test; no network in tests) | done (#1) |
 | 2 | Liquidation scanner ported from phoenix-spike: library, `plq` CLI, cached tx fixtures, tests | done (#2) |
-| 3 | CoinGecko reference prices per the plan's tiers, cached to disk, tests on recorded fixtures | in review |
-| 4 | Scoring: bps vs mark and vs reference, per market and over time; reproduce the plan's numbers | todo |
+| 3 | CoinGecko reference prices per the plan's tiers, cached to disk, tests on recorded fixtures | done (#4) |
+| 4 | Scoring: bps vs mark and vs reference, per market and over time; reproduce the plan's numbers | in review |
 | 5 | Static dashboard: one generated HTML page | todo |
 | 6 | README for judges, docs/submission.md | todo |
 
@@ -16,6 +16,11 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 - BLOCKED: `COINGECKO_API_KEY` is not set in the builder's environment. Minute-level `/onchain` pool OHLCV needs a CoinGecko Demo key (plan, risk 1). Until Temi provides one, the build uses keyless endpoints and the cached GeckoTerminal candles from the spike.
 
 ## Notes
+
+- Scoring (`plq report`) reproduces plan section 1 on the sample exactly: 249 fills, median 3.0, p90 24.8, worst 160.7 bps, $278.25 worse than mark on $351,730, 55 better than mark, and every per-market row checked (ANT, BTC). The tier A band table differs from plan section 2 by one SOL fill (47 judged, 17 outside, $33.31 beyond band, not 46/16/$33.25) because of the minute :00 fix in #4. The plan's band table sums "USD lost vs mark" over judged fills only; `BandStats.loss_usd` does the same.
+- Basis adjustment: Phoenix's mark / oracle spot at the fill shifts the pool range before measuring "beyond band"; only fills where Phoenix emitted a summary get it (22 of 58 judged sample fills), the rest use the raw figure. Phoenix basis is small (0 to 12 bps) next to SOL's ~68 bps median 1-minute range.
+- Full keeper window decoded locally (not yet committed): 1,786 transactions, 1,782 fills, 69 markets, one liquidator. Median 3.2 bps, p90 24.8, worst 1,447 bps (ANSEM), $5,317 worse than mark on $5.59M notional. The plan's scaled estimate was about $2k on $2.5M.
+- Bug found, fix queued as its own PR: Phoenix symbols `kBONK`, `kPEPE`, `kSHIB` don't match CoinGecko's `KBONK`, `KPEPE`, `KSHIB`, so they fall to tier D.
 
 - Reference tiers as built (`reference.rs`): A = Solana-native token (CoinGecko `asset_platform_id` is `solana`, or SOL itself): 1-minute candle of its highest 24h-volume Solana pool. B = other crypto: CoinGecko hourly price, context only. C = `rwa_id` markets: Phoenix oracle only. D = unmapped (FX). The plan's tier A- (BTC/ETH through cbBTC and Wormhole-ETH pools) is folded into B, as the plan itself concluded the wrapper pools are too thin to trust.
 - On the sample, 58 tier A fills get a candle (SOL 47, ANSEM 6, BP 2, JUP 1, JTO 1, MET 1); the remaining MET fill falls in a minute with no pool trades. The plan (and the spike) had 57: `before_timestamp` is inclusive, so asking for the hour ending at the next full hour missed the candle of a fill in minute :00 (SOL `4EpsqxRYer3N...`). Candles are now fetched for the hour ending at or after the fill's minute.
