@@ -8,7 +8,7 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 | 2 | Liquidation scanner ported from phoenix-spike: library, `plq` CLI, cached tx fixtures, tests | done (#2) |
 | 3 | CoinGecko reference prices per the plan's tiers, cached to disk, tests on recorded fixtures | done (#4) |
 | 4 | Scoring: bps vs mark and vs reference, per market and over time; reproduce the plan's numbers | done (#5) |
-| 5 | Static dashboard: one generated HTML page | todo |
+| 5 | Static dashboard: one generated HTML page | in review |
 | 6 | README for judges, docs/submission.md | todo |
 
 ## Blocked
@@ -28,6 +28,8 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 - Tests never touch the network. RPC and CoinGecko calls happen only in CLI commands and read from or write to the on-disk cache.
 - `data/keeper_sigs.txt` lists the keeper's 1,786 successful transactions from 2026-11-24 02:22 to 2026-12-04 20:36 UTC (the two signature pages the spike fetched); all are cached in `data/tx/` and their CoinGecko references in `data/cg/`, so the full pipeline runs offline. Older keeper history was not fetched.
 - Phoenix per-thousand markets (`kPEPE`, `kSHIB`, `kBONK`) match CoinGecko tickers case-insensitively; their reference prices are scaled by `tokens_per_unit` (1000 unless the coin id already starts with `1000`).
+- Full keeper window (`full_keeper_window_totals`): 1,782 fills, median 3.2 bps, p90 24.8, worst 1,447.1 bps (ANSEM, 2026-11-24 09:06), $5,317.37 worse than mark on $5.59M notional, 358 better than mark. Tier A: 404 judged, 118 outside the basis-adjusted band, $338.38 beyond it. 2026-12-03 alone: 569 fills, $2.79M notional.
+- `scripts/build.sh` rebuilds `data/report.json`, `data/markets.json` and `site/index.html` offline from the committed caches; the output is byte-identical across runs. The page features the ANSEM liquidation from the go/no-go doc (`4fSCnq...`), drawn on its pool's minute candles from 30 minutes before to 30 minutes after.
 
 ## Follow-ups
 

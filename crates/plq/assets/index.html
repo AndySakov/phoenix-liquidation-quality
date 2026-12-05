@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phoenix liquidation quality</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --ring: rgba(11,11,11,0.10);
+  --s1: #257de0;
+  --s2: #f47230;
+  --s3: #00b894;
+  --link: #1b64be;
+  --critical: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --ring: rgba(255,255,255,0.10);
+    --s1: #338ced;
+    --s2: #e76624;
+    --s3: #00a888;
+    --link: #6aabf1;
+    --critical: #dc3c3d;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 28px; margin: 0 0 4px; font-weight: 650; }
+h2 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+p { margin: 0 0 8px; }
+a { color: var(--link); }
+.sub { color: var(--ink-2); }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px;
+  padding: 20px; margin-top: 20px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px;
+  margin-top: 20px; }
+.tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 14px 16px; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .value { font-size: 26px; font-weight: 600; margin-top: 2px; }
+.tile .note { color: var(--ink-2); font-size: 12px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 760px) { .row { grid-template-columns: 1fr; } }
+.row .card { margin-top: 20px; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; color: var(--ink-2); font-size: 13px; margin: 8px 0; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.key { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.key.dot { width: 9px; height: 9px; border-radius: 50%; }
+.key.bar { width: 4px; height: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+th { color: var(--ink-2); font-weight: 500; cursor: pointer; user-select: none; }
+th[aria-sort] { color: var(--ink); }
+.scroll { overflow-x: auto; }
+.attr { font-size: 12px; color: var(--ink-2); margin-top: 10px; }
+.callout { font-size: 17px; margin: 6px 0 12px; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--ring); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12); display: none; max-width: 320px; z-index: 10; }
+#tip b { font-weight: 600; }
+.method li { margin-bottom: 6px; }
+code { font-size: 13px; }
+footer { margin-top: 32px; color: var(--ink-2); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Phoenix liquidation quality</h1>
+    <p class="sub">How far from a fair price each forced fill on Phoenix perps executed, and why: a thin book, or a mark that lagged spot.</p>
+    <p class="sub" id="window"></p>
+  </header>
+
+  <section class="tiles" id="tiles" aria-label="Headline numbers"></section>
+
+  <section class="card" id="drill-card">
+    <h2 id="drill-title"></h2>
+    <p class="callout" id="drill-callout"></p>
+    <div class="legend">
+      <span><i class="key bar" style="background:var(--s1)"></i>Solana pool, 1-minute range (CoinGecko onchain)</span>
+      <span><i class="key" style="background:var(--s2)"></i>Phoenix mark at the fill</span>
+      <span><i class="key" style="background:var(--ink-2)"></i>Phoenix oracle spot at the fill</span>
+      <span><i class="key dot" style="background:var(--s3)"></i>Liquidation fill</span>
+    </div>
+    <div id="drill"></div>
+    <p class="attr" id="drill-attr"></p>
+  </section>
+
+  <div class="row">
+    <section class="card">
+      <h2>Fill vs mark, all liquidations</h2>
+      <p class="sub">Number of fills by how many bps worse than Phoenix mark they executed. Negative is better than mark.</p>
+      <div id="hist"></div>
+    </section>
+    <section class="card">
+      <h2>Coverage by reference tier</h2>
+      <p class="sub">Which fills have an independent CoinGecko price to be judged against.</p>
+      <div class="scroll"><table id="tiers"></table></div>
+    </section>
+  </div>
+
+  <div class="row">
+    <section class="card">
+      <h2>Notional liquidated per day</h2>
+      <p class="sub">USD, UTC days.</p>
+      <div id="daily-notional"></div>
+    </section>
+    <section class="card">
+      <h2>USD worse than mark per day</h2>
+      <p class="sub">Sum over the day's fills; negative days filled better than mark overall.</p>
+      <div id="daily-loss"></div>
+    </section>
+  </div>
+
+  <section class="card" id="overlay-card">
+    <h2>Market context: CoinGecko hourly price</h2>
+    <p class="sub">Indexed to 100 at the start of the window, so both fit one axis.</p>
+    <div class="legend" id="overlay-legend"></div>
+    <div id="overlay"></div>
+    <p class="attr"><a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a></p>
+  </section>
+
+  <section class="card">
+    <h2>Worst fills vs mark</h2>
+    <p class="sub">The 20 fills furthest below mark (sells) or above mark (buys). "Beyond band" is how far the fill sat outside the CoinGecko pool's 1-minute range (tier A only).</p>
+    <div class="scroll"><table id="worst"></table></div>
+    <p class="attr"><a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a></p>
+  </section>
+
+  <section class="card">
+    <h2>Per market</h2>
+    <p class="sub">Click a column to sort. The band columns cover tier A fills only.</p>
+    <div class="scroll"><table id="markets"></table></div>
+    <p class="attr"><a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a></p>
+  </section>
+
+  <section class="card method">
+    <h2>Method</h2>
+    <ul>
+      <li><b>Liquidations.</b> Every successful transaction of the Phoenix liquidation keeper is fetched from public Solana RPC and decoded from Phoenix's self-CPI events (<code>LiquidationWithFee</code>, with the forced order's side and the market header). Read-only: nothing is signed or sent.</li>
+      <li><b>Fill vs mark.</b> Mark notional = mark price × base lots filled. Loss vs mark = mark notional − filled notional for a sell (closing a long), the reverse for a buy. Filled notional is matched quote before the taker fee. bps = loss ÷ mark notional. Mark is Phoenix's own price, so "worse than mark" is not by itself a loss to anyone.</li>
+      <li><b>Fill vs CoinGecko spot (tier A).</b> For Solana-native tokens, the fill is compared with the 1-minute candle of the token's highest-volume Solana pool from CoinGecko's onchain data. Only the part beyond the minute's range counts: a sell below the low, a buy above the high. Inside the range a fill can't be told from a fair one at 1-minute resolution.</li>
+      <li><b>Basis.</b> Perps trade at a basis to spot. Where Phoenix emitted its oracle spot with the fill, the range is shifted by Phoenix's mark ÷ spot before measuring "beyond band (basis-adjusted)"; elsewhere the raw figure is used.</li>
+      <li><b>Tiers.</b> A: Solana-native token, judged against its pool. B: other crypto (incl. BTC, ETH): CoinGecko hourly price for context only. C: stocks, ETFs, commodities: no CoinGecko minute data; only Phoenix's own oracle. D: FX, no CoinGecko mapping.</li>
+      <li><b>Limits.</b> One keeper wallet is covered; other liquidators were not searched for. A 1-minute range is wide for liquid markets (median ~70 bps for SOL), so only tail events can be judged. The reference pool is the one with the most 24h volume when the data was cached, not at each fill.</li>
+    </ul>
+    <p class="sub" id="sources"></p>
+  </section>
+
+  <footer>
+    <a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a>. Liquidation data from Solana mainnet via public RPC. Analytics on public data, not a judgment of Phoenix.
+  </footer>
+</main>
+<div id="tip" role="tooltip"></div>
+<script id="data" type="application/json">__PLQ_DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const R = D.report;
+const S = R.summary;
+const NS = "http://www.w3.org/2000/svg";
+
+const usd = (x, dp = 0) => (x < 0 ? "−$" : "$") + Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+const usdC = x => { const a = Math.abs(x), s = x < 0 ? "−$" : "$";
+  return a >= 1e6 ? s + (a / 1e6).toFixed(2) + "M" : a >= 1e4 ? s + (a / 1e3).toFixed(1) + "K" : s + a.toFixed(0); };
+const bps = x => (x < 0 ? "−" : "") + Math.abs(x).toFixed(1);
+const num = x => x.toLocaleString("en-US");
+const px = x => { const a = Math.abs(x); const d = a >= 1000 ? 1 : a >= 1 ? 3 : a >= 0.01 ? 5 : 8; return x.toFixed(d); };
+const date = t => new Date(t * 1000).toISOString().slice(0, 10);
+const when = t => new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+const tx = sig => `<a href="https://solscan.io/tx/${sig}" target="_blank" rel="noopener">${sig.slice(0, 8)}…</a>`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function el(name, attrs = {}, parent) {
+  const e = document.createElementNS(NS, name);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const tip = document.getElementById("tip");
+function hover(node, html) {
+  node.addEventListener("pointermove", ev => {
+    tip.innerHTML = html(); tip.style.display = "block";
+    const w = tip.offsetWidth, x = ev.clientX + 14;
+    tip.style.left = (x + w > innerWidth ? ev.clientX - w - 14 : x) + "px";
+    tip.style.top = (ev.clientY + 14) + "px";
+  });
+  node.addEventListener("pointerleave", () => { tip.style.display = "none"; });
+}
+function niceTicks(lo, hi, n = 4) {
+  const span = hi - lo || Math.abs(hi) || 1, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toFixed(12));
+  return out;
+}
+
+// Columns from one baseline (supports negatives). items: [{label, value, tip}]
+function columns(host, items, fmt, { height = 220 } = {}) {
+  const W = 520, H = height, L = 52, B = 26, T = 10;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" }, host);
+  const vals = items.map(d => d.value);
+  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  const ticks = niceTicks(lo, hi);
+  const y0 = Math.min(lo, ticks[0]), y1 = Math.max(hi, ticks[ticks.length - 1]);
+  const y = v => T + (H - T - B) * (1 - (v - y0) / (y1 - y0 || 1));
+  for (const t of ticks) {
+    el("line", { x1: L, x2: W, y1: y(t), y2: y(t), stroke: t === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }, svg);
+    el("text", { x: L - 6, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = fmt(t);
+  }
+  const band = (W - L) / items.length, bw = Math.min(24, band - 2);
+  const every = Math.ceil(items.length / 11);
+  items.forEach((d, i) => {
+    const cx = L + band * i + band / 2, top = y(Math.max(0, d.value)), bot = y(Math.min(0, d.value));
+    const h = Math.max(bot - top, d.value === 0 ? 0 : 1), r = Math.min(4, h, bw / 2);
+    const up = d.value >= 0, x = cx - bw / 2;
+    const path = up
+      ? `M${x},${bot}V${top + r}Q${x},${top} ${x + r},${top}H${x + bw - r}Q${x + bw},${top} ${x + bw},${top + r}V${bot}Z`
+      : `M${x},${top}V${bot - r}Q${x},${bot} ${x + r},${bot}H${x + bw - r}Q${x + bw},${bot} ${x + bw},${bot - r}V${top}Z`;
+    el("path", { d: path, fill: "var(--s1)" }, svg);
+    const hit = el("rect", { x: cx - band / 2, y: T, width: band, height: H - T - B, fill: "transparent" }, svg);
+    hover(hit, d.tip);
+    if (i % every === 0) el("text", { x: cx, y: H - 8, "text-anchor": "middle" }, svg).textContent = d.label;
+  });
+}
+
+// Lines with a shared x (unix seconds). series: [{name, color, points:[[t,v]]}]
+function lines(host, series, fmt) {
+  const W = 1040, H = 260, L = 44, B = 26, T = 10, Rm = 70;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" }, host);
+  const all = series.flatMap(s => s.points);
+  const t0 = Math.min(...all.map(p => p[0])), t1 = Math.max(...all.map(p => p[0]));
+  const lo = Math.min(...all.map(p => p[1])), hi = Math.max(...all.map(p => p[1]));
+  const ticks = niceTicks(lo, hi);
+  const v0 = Math.min(lo, ticks[0]), v1 = Math.max(hi, ticks[ticks.length - 1]);
+  const x = t => L + (W - L - Rm) * (t - t0) / (t1 - t0 || 1);
+  const y = v => T + (H - T - B) * (1 - (v - v0) / (v1 - v0 || 1));
+  for (const t of ticks) {
+    el("line", { x1: L, x2: W - Rm, y1: y(t), y2: y(t), stroke: "var(--grid)" }, svg);
+    el("text", { x: L - 6, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = fmt(t);
+  }
+  for (let d = Math.ceil(t0 / 86400) * 86400; d <= t1; d += 86400 * 2)
+    el("text", { x: x(d), y: H - 8, "text-anchor": "middle" }, svg).textContent = date(d).slice(5);
+  for (const s of series) {
+    el("path", { d: "M" + s.points.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join("L"),
+      fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+    const last = s.points[s.points.length - 1];
+    el("circle", { cx: x(last[0]), cy: y(last[1]), r: 4, fill: s.color, stroke: "var(--surface)", "stroke-width": 2 }, svg);
+    el("text", { x: x(last[0]) + 8, y: y(last[1]) + 4, style: "fill:var(--ink)" }, svg).textContent = `${s.name} ${fmt(last[1])}`;
+  }
+  const cross = el("line", { y1: T, y2: H - B, stroke: "var(--axis)", visibility: "hidden" }, svg);
+  const hit = el("rect", { x: L, y: T, width: W - L - Rm, height: H - T - B, fill: "transparent" }, svg);
+  let at = null;
+  hit.addEventListener("pointermove", ev => {
+    const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width;
+    const t = t0 + (sx - L) / (W - L - Rm) * (t1 - t0);
+    cross.setAttribute("x1", sx); cross.setAttribute("x2", sx); cross.setAttribute("visibility", "visible");
+    at = series.map(s => s.points.reduce((a, p) => Math.abs(p[0] - t) < Math.abs(a[0] - t) ? p : a));
+  });
+  hit.addEventListener("pointerleave", () => cross.setAttribute("visibility", "hidden"));
+  hover(hit, () => at ? `<b>${when(at[0][0])}</b><br>` + series.map((s, i) =>
+    `<i class="key" style="background:${s.color}"></i> ${esc(s.name)}: ${fmt(at[i][1])} (${usd(s.raw(at[i][0]), 2)})`).join("<br>") : "");
+}
+
+function drilldown(host, d) {
+  const f = d.fill, W = 1040, H = 300, L = 70, B = 26, T = 12, Rm = 150;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" }, host);
+  const c = d.candles;
+  const vals = c.flatMap(k => [k.low, k.high]).concat([f.fill_px, f.mark_px]);
+  if (f.phoenix_spot_px) vals.push(f.phoenix_spot_px);
+  const ticks = niceTicks(Math.min(...vals), Math.max(...vals), 5);
+  const v0 = Math.min(ticks[0], ...vals), v1 = Math.max(ticks[ticks.length - 1], ...vals);
+  const t0 = Math.min(...c.map(k => k.t), f.t) - 60, t1 = Math.max(...c.map(k => k.t), f.t) + 60;
+  const x = t => L + (W - L - Rm) * (t - t0) / (t1 - t0);
+  const y = v => T + (H - T - B) * (1 - (v - v0) / (v1 - v0));
+  for (const t of ticks) {
+    el("line", { x1: L, x2: W - Rm, y1: y(t), y2: y(t), stroke: "var(--grid)" }, svg);
+    el("text", { x: L - 6, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = px(t);
+  }
+  for (let m = Math.ceil(t0 / 600) * 600; m <= t1; m += 600)
+    el("text", { x: x(m), y: H - 8, "text-anchor": "middle" }, svg).textContent = when(m).slice(11, 16);
+  const bw = Math.max(3, Math.min(8, (W - L - Rm) / (c.length + 2) - 2));
+  for (const k of c) {
+    const top = y(k.high), h = Math.max(2, y(k.low) - top);
+    const r = el("rect", { x: x(k.t + 30) - bw / 2, y: top, width: bw, height: h, rx: Math.min(2, bw / 2), fill: "var(--s1)",
+      opacity: k.t === Math.floor(f.t / 60) * 60 ? 1 : 0.55 }, svg);
+    hover(r, () => `<b>${when(k.t)}</b><br>Pool range ${px(k.low)} – ${px(k.high)}<br>Close ${px(k.close)}`);
+  }
+  const hline = (v, color, label) => {
+    el("line", { x1: L, x2: W - Rm, y1: y(v), y2: y(v), stroke: color, "stroke-width": 2 }, svg);
+    el("text", { x: W - Rm + 8, y: y(v) + 4, style: "fill:var(--ink)" }, svg).textContent = `${label} ${px(v)}`;
+  };
+  hline(f.mark_px, "var(--s2)", "Mark");
+  if (f.phoenix_spot_px) hline(f.phoenix_spot_px, "var(--ink-2)", "Oracle");
+  const dot = el("circle", { cx: x(f.t), cy: y(f.fill_px), r: 6, fill: "var(--s3)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+  el("text", { x: x(f.t) + 10, y: y(f.fill_px) + 16, style: "fill:var(--ink)" }, svg).textContent = `Fill ${px(f.fill_px)}`;
+  hover(dot, () => `<b>Liquidation fill</b><br>${when(f.t)}<br>${f.side} ${num(f.base_units)} ${esc(f.symbol)} at ${px(f.fill_px)}<br>${bps(f.bps)} bps vs mark`);
+}
+
+function table(host, cols, rows, sortKey) {
+  let key = sortKey, dir = -1;
+  const draw = () => {
+    const sorted = rows.slice().sort((a, b) => {
+      const va = cols.find(c => c.key === key).sort(a), vb = cols.find(c => c.key === key).sort(b);
+      return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
+    });
+    host.innerHTML = "<thead><tr>" + cols.map(c =>
+      `<th class="${c.l ? "l" : ""}" data-k="${c.key}"${c.key === key ? ` aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${c.name}${c.key === key ? (dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("") +
+      "</tr></thead><tbody>" + sorted.map(r => "<tr>" + cols.map(c => `<td class="${c.l ? "l" : ""}">${c.cell(r)}</td>`).join("") + "</tr>").join("") + "</tbody>";
+    host.querySelectorAll("th").forEach(th => th.onclick = () => {
+      const k = th.dataset.k; if (k === key) dir = -dir; else { key = k; dir = -1; } draw();
+    });
+  };
+  draw();
+}
+
+// ---- header and tiles
+document.getElementById("window").textContent =
+  `${date(S.first_t)} to ${date(S.last_t)} · ${num(S.n)} liquidation fills in ${num(S.txs)} transactions across ${S.markets} markets`;
+const band = S.band || { judged: 0, outside: 0, beyond_usd: 0, beyond_adj_usd: 0 };
+const worst = R.fills.reduce((a, f) => f.bps > a.bps ? f : a);
+const tiles = [
+  ["Liquidation fills", num(S.n), `${usdC(S.notional_usd)} notional`],
+  ["Median vs mark", bps(S.median_bps) + " bps", `p90 ${bps(S.p90_bps)} bps`],
+  ["Worst fill vs mark", bps(S.worst_bps) + " bps", `${worst.symbol}, ${date(worst.t)}`],
+  ["Total worse than mark", usd(S.loss_usd), `${num(S.better_than_mark)} fills were better than mark`],
+  ["Judged against CoinGecko spot", num(band.judged), `${(100 * band.judged / S.n).toFixed(0)}% of fills (tier A)`],
+  ["Beyond the CoinGecko band", usd(band.beyond_adj_usd, 2), `${num(band.outside_adj ?? band.outside)} fills outside the spot minute, basis-adjusted`],
+];
+document.getElementById("tiles").innerHTML = tiles.map(([l, v, n]) =>
+  `<div class="tile"><div class="label">${l}</div><div class="value">${v}</div><div class="note">${n}</div></div>`).join("");
+
+// ---- drilldown
+const dd = D.drilldowns[0];
+if (dd) {
+  const f = dd.fill;
+  document.getElementById("drill-title").textContent = `${f.symbol} liquidation, ${when(f.t)}`;
+  const inside = f.band && f.band.beyond_bps === 0;
+  const pct = (100 * f.bps / 1e4).toFixed(1);
+  document.getElementById("drill-callout").textContent = f.band
+    ? `Filled ${pct}% ${f.side === "sell" ? "under" : "over"} Phoenix mark, ${inside ? "inside" : "outside"} the Solana pool's range for that minute (${px(f.band.low)} – ${px(f.band.high)}). ` +
+      (inside ? `The fill was at spot; mark sat ${bps(f.band.mark_gap_bps)} bps from the pool's typical price.` : `It filled ${bps(f.band.beyond_bps)} bps beyond the range.`)
+    : `Filled ${bps(f.bps)} bps vs Phoenix mark.`;
+  drilldown(document.getElementById("drill"), dd);
+  document.getElementById("drill-attr").innerHTML =
+    `Pool <code>${esc(dd.pool)}</code> · tx ${tx(f.sig)} · <a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a>`;
+} else document.getElementById("drill-card").remove();
+
+// ---- histogram
+const edges = [-Infinity, -50, -10, -2, 2, 10, 25, 50, 100, Infinity];
+const names = ["< −50", "−50…−10", "−10…−2", "−2…2", "2…10", "10…25", "25…50", "50…100", "> 100"];
+const counts = names.map((_, i) => R.fills.filter(f => f.bps >= edges[i] && f.bps < edges[i + 1]).length);
+columns(document.getElementById("hist"), names.map((n, i) => ({ label: n, value: counts[i],
+  tip: () => `<b>${n} bps vs mark</b><br>${num(counts[i])} fills (${(100 * counts[i] / S.n).toFixed(1)}%)` })), v => num(v));
+
+// ---- tiers
+const tierName = { A: "A · Solana pool, 1-minute", B: "B · CoinGecko hourly (context)", C: "C · Phoenix oracle only", D: "D · no reference" };
+const tierRows = ["A", "B", "C", "D"].map(t => {
+  const xs = R.fills.filter(f => f.tier === t);
+  return { t, n: xs.length, judged: xs.filter(f => f.band).length, notional: xs.reduce((a, f) => a + f.notional_usd, 0),
+    markets: new Set(xs.map(f => f.symbol)).size };
+}).filter(r => r.n);
+document.getElementById("tiers").innerHTML = "<thead><tr><th class='l'>Tier</th><th>Markets</th><th>Fills</th><th>With a candle</th><th>Notional</th></tr></thead><tbody>" +
+  tierRows.map(r => `<tr><td class="l">${tierName[r.t]}</td><td>${r.markets}</td><td>${num(r.n)}</td><td>${r.t === "A" ? num(r.judged) : "–"}</td><td>${usdC(r.notional)}</td></tr>`).join("") + "</tbody>";
+
+// ---- daily
+columns(document.getElementById("daily-notional"), R.days.map(d => ({ label: date(d.day).slice(5), value: d.notional_usd,
+  tip: () => `<b>${date(d.day)}</b><br>${num(d.n)} fills<br>${usd(d.notional_usd)} notional` })), usdC);
+columns(document.getElementById("daily-loss"), R.days.map(d => ({ label: date(d.day).slice(5), value: d.loss_usd,
+  tip: () => `<b>${date(d.day)}</b><br>${usd(d.loss_usd, 2)} worse than mark<br>worst fill ${bps(d.worst_bps)} bps` })), v => usd(v));
+
+// ---- overlay
+const colors = ["var(--s1)", "var(--s2)"];
+const ov = D.overlay.filter(s => s.points.length).slice(0, 2).map((s, i) => {
+  const base = s.points[0][1], byT = new Map(s.points.map(p => [p[0], p[1]]));
+  return { name: s.label, color: colors[i], points: s.points.map(p => [p[0], 100 * p[1] / base]), raw: t => byT.get(t) };
+});
+if (ov.length) {
+  document.getElementById("overlay-legend").innerHTML = ov.map(s => `<span><i class="key" style="background:${s.color}"></i>${esc(s.name)}</span>`).join("");
+  lines(document.getElementById("overlay"), ov, v => v.toFixed(0));
+} else document.getElementById("overlay-card").remove();
+
+// ---- worst table
+const refOf = Object.fromEntries(R.market_refs.map(m => [m.symbol, m.reference]));
+const cgLink = sym => { const r = refOf[sym] || {};
+  return r.coin_id ? `<a href="https://www.coingecko.com/en/coins/${esc(r.coin_id)}" target="_blank" rel="noopener">${esc(sym)}</a>` : esc(sym); };
+const worstRows = R.fills.slice().sort((a, b) => b.bps - a.bps).slice(0, 20);
+document.getElementById("worst").innerHTML =
+  "<thead><tr><th class='l'>Time</th><th class='l'>Market</th><th class='l'>Side</th><th>Notional</th><th>vs mark, bps</th><th>Fill</th><th>Mark</th><th>Worse than mark</th><th>Beyond band, bps</th><th class='l'>Tx</th></tr></thead><tbody>" +
+  worstRows.map(f => `<tr><td class="l">${when(f.t)}</td><td class="l">${cgLink(f.symbol)} <span class="sub">${f.tier}</span></td><td class="l">${f.side}</td>` +
+    `<td>${usd(f.notional_usd)}</td><td>${bps(f.bps)}</td><td>${px(f.fill_px)}</td><td>${px(f.mark_px)}</td><td>${usd(f.loss_usd, 2)}</td>` +
+    `<td>${f.band ? bps(f.band.beyond_adj_bps) : "–"}</td><td class="l">${tx(f.sig)}</td></tr>`).join("") + "</tbody>";
+
+// ---- markets table
+const m = R.markets.map(x => ({ ...x, b: x.band }));
+table(document.getElementById("markets"), [
+  { key: "symbol", name: "Market", l: true, cell: r => cgLink(r.symbol), sort: r => r.symbol },
+  { key: "tier", name: "Tier", l: true, cell: r => r.tier, sort: r => r.tier },
+  { key: "n", name: "Fills", cell: r => num(r.n), sort: r => r.n },
+  { key: "med", name: "Median bps", cell: r => bps(r.median_bps), sort: r => r.median_bps },
+  { key: "p90", name: "p90 bps", cell: r => bps(r.p90_bps), sort: r => r.p90_bps },
+  { key: "worst", name: "Worst bps", cell: r => bps(r.worst_bps), sort: r => r.worst_bps },
+  { key: "loss", name: "Worse than mark", cell: r => usd(r.loss_usd, 2), sort: r => r.loss_usd },
+  { key: "notional", name: "Notional", cell: r => usd(r.notional_usd), sort: r => r.notional_usd },
+  { key: "out", name: "Outside band", cell: r => r.b ? `${r.b.outside_adj} / ${r.b.judged}` : "–", sort: r => r.b ? r.b.outside_adj : -1 },
+  { key: "beyond", name: "Beyond band", cell: r => r.b ? usd(r.b.beyond_adj_usd, 2) : "–", sort: r => r.b ? r.b.beyond_adj_usd : -1 },
+  { key: "width", name: "Median 1m range, bps", cell: r => r.b ? bps(r.b.median_width_bps) : "–", sort: r => r.b ? r.b.median_width_bps : -1 },
+], m, "loss");
+
+document.getElementById("sources").textContent =
+  `Liquidator wallet${S.liquidators.length > 1 ? "s" : ""}: ${S.liquidators.join(", ")}. CoinGecko data via the ${D.coingecko_source}.`;
+</script>
+</body>
+</html>

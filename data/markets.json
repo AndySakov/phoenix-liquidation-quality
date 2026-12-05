@@ -1,0 +1,653 @@
+[
+  {
+    "symbol": "ADA",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "cardano"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "AMD",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "amd"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "ANSEM",
+    "tier": "A",
+    "reference": {
+      "kind": "solana_pool",
+      "coin_id": "the-black-bull",
+      "mint": "9cRCn9rGT8V2imeM2BaKs13yhMEais3ruM3rPvTGpump",
+      "pool": "FnzKY6x7entQ1eR3D225dQyT7ybfka4PskBMQhb8L3CC",
+      "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "ANT",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "anthropic"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "ARB",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "arbitrum"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "AVAX",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "avalanche-2"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "BNB",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "binancecoin"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "BP",
+    "tier": "A",
+    "reference": {
+      "kind": "solana_pool",
+      "coin_id": "backpack",
+      "mint": "BPxxfRCXkUVhig4HS1Lh7kZqV6SPJhzfEk4x6fVBjPCy",
+      "pool": "6qz7THwQvcjF3HyDGLuKaLBUk6EyJKeZXZMWLAeiwfjd",
+      "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "BTC",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "bitcoin"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "CBRS",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "cerebras-systems"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "COIN",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "coinbase"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "COPPER",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "copper-futures"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "CRCL",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "circle-internet-group"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "CRDO",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "credo-technology-group-holding"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "CRV",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "curve-dao-token"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "CRWD",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "crowdstrike"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "CRWV",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "coreweave"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "DELL",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "dell"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "DOGE",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "dogecoin"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "DRV",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "derive"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "ETH",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "ethereum"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "EURUSD",
+    "tier": "D",
+    "reference": {
+      "kind": "unmapped"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "FARTCOIN",
+    "tier": "A",
+    "reference": {
+      "kind": "solana_pool",
+      "coin_id": "fartcoin",
+      "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+      "pool": "Bzc9NZfMqkXR6fz1DBph7BDf9BroyEf6pnzESP7v5iiw",
+      "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "GBPUSD",
+    "tier": "D",
+    "reference": {
+      "kind": "unmapped"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "GOLD",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "gold"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "GOOGL",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "alphabet-class-a"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "HYPE",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "hyperliquid"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "IREN",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "iren"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "JTO",
+    "tier": "A",
+    "reference": {
+      "kind": "solana_pool",
+      "coin_id": "jito-governance-token",
+      "mint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
+      "pool": "G2FiE1yn9N9ZJx5e1E2LxxMnHvb1H3hCuHLPfKJ98smA",
+      "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "JUP",
+    "tier": "A",
+    "reference": {
+      "kind": "solana_pool",
+      "coin_id": "jupiter-exchange-solana",
+      "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      "pool": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+      "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "MEGA",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "megaeth"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "MET",
+    "tier": "A",
+    "reference": {
+      "kind": "solana_pool",
+      "coin_id": "meteora",
+      "mint": "METvsvVRapdj9cFLzq4Tr43xK4tAjQfwX76z3n6mWQL",
+      "pool": "AsSyvUnbfaZJPRrNh3kUuvZTeHKoMVWEoHz86f4Q5D9x",
+      "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "METADAO",
+    "tier": "A",
+    "reference": {
+      "kind": "solana_pool",
+      "coin_id": "meta-2-2",
+      "mint": "METAwkXcqyXKy1AtsSgJ8JiUHwGCafnZL38n3vYmeta",
+      "pool": "CUPoiqkK4hxyCiJcLC4yE9AtJP1MoV1vFV2vx3jqwWeS",
+      "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "MON",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "monad"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "MRNA",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "moderna"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "MRVL",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "marvell-technology"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "MSFT",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "microsoft"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "MSTR",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "microstrategy"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "MU",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "micron-technology"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "NEAR",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "near"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "NET",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "cloudflare"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "NVDA",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "nvidia"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "PEARL",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "pearl-2"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "PONS",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "pons"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "PUMP",
+    "tier": "A",
+    "reference": {
+      "kind": "solana_pool",
+      "coin_id": "pump-fun",
+      "mint": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+      "pool": "2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd",
+      "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "QQQ",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "invesco-qqq-etf"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "SHAZ",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "sharonai"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "SILVER",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "silver"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "SKHY",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "sk-hynix"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "SKR",
+    "tier": "A",
+    "reference": {
+      "kind": "solana_pool",
+      "coin_id": "seeker",
+      "mint": "SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3",
+      "pool": "VY1ZQXjqBwvuWgVfTfhqanJe96GGoQrX7xZZDrWPGiT",
+      "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "SNDK",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "sandisk"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "SNOW",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "snowflake"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "SOL",
+    "tier": "A",
+    "reference": {
+      "kind": "solana_pool",
+      "coin_id": "solana",
+      "mint": "So11111111111111111111111111111111111111112",
+      "pool": "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+      "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "SOXL",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "direxion-daily-semi-bull-3x-etf"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "SPCX",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "spacex"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "SPY",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "spdr-s-p-500-etf-trust"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "STONK",
+    "tier": "A",
+    "reference": {
+      "kind": "solana_pool",
+      "coin_id": "stonk-3",
+      "mint": "6GmAFSYs4gk3FDao5FzzySQpPZaWsa4rUJHacpMpUNgx",
+      "pool": "zxTpi4BtaWX3mgdAPoezkMD1hxx8CdeCfrqXMWvSCLX",
+      "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "SUI",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "sui"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "TRX",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "tron"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "TSLA",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "tesla"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "USDJPY",
+    "tier": "D",
+    "reference": {
+      "kind": "unmapped"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "VVV",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "venice-token"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "WLD",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "worldcoin-wld"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "XRP",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "ripple"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "ZEC",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "zcash"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "ZRO",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "layerzero"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "kBONK",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "1000bonk"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "kPEPE",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "pepe"
+    },
+    "tokens_per_unit": 1000
+  },
+  {
+    "symbol": "kSHIB",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "shiba-inu"
+    },
+    "tokens_per_unit": 1000
+  }
+]

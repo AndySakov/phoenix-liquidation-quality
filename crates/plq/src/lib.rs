@@ -7,4 +7,5 @@ pub mod reference;
 pub mod report;
 pub mod rpc;
 pub mod score;
+pub mod site;
 pub mod tx;

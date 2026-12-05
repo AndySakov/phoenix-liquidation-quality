@@ -240,10 +240,16 @@ pub fn hour_ending_at_or_after(t: i64) -> i64 {
 pub fn chart_window(liqs: &[Liquidation]) -> Option<(i64, i64)> {
     let min = liqs.iter().map(|l| l.block_time).min()?;
     let max = liqs.iter().map(|l| l.block_time).max()?;
-    Some((
-        min.div_euclid(86400) * 86400,
-        (max.div_euclid(86400) + 1) * 86400,
-    ))
+    chart_window_of(min, max)
+}
+
+pub fn chart_window_of(first: i64, last: i64) -> Option<(i64, i64)> {
+    (first <= last).then(|| {
+        (
+            first.div_euclid(86400) * 86400,
+            (last.div_euclid(86400) + 1) * 86400,
+        )
+    })
 }
 
 /// The hourly CoinGecko price closest to `t`, if one lies within 90 minutes.

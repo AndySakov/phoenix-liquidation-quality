@@ -207,3 +207,50 @@ fn fills_bucket_into_utc_days() {
     assert_eq!(r(days[0].loss_usd, 2), 24.16);
     assert_eq!(days.iter().map(|d| d.n).sum::<usize>(), 249);
 }
+
+#[test]
+fn full_keeper_window_totals() {
+    let sigs = fs::read_to_string(data().join("keeper_sigs.txt")).unwrap();
+    let (markets, fills) = attach(&mut offline(), liqs(&sigs.lines().collect::<Vec<_>>())).unwrap();
+    let rep = report::build(&fills, markets).unwrap();
+    let all = &rep.summary.stats;
+    assert_eq!(
+        (
+            all.n,
+            r(all.median_bps, 1),
+            r(all.p90_bps, 1),
+            r(all.worst_bps, 1),
+            r(all.loss_usd, 2),
+            r(all.notional_usd, 0),
+            all.better_than_mark,
+            rep.summary.markets,
+        ),
+        (1782, 3.2, 24.8, 1447.1, 5317.37, 5585063.0, 358, 69)
+    );
+    let band = all.band.as_ref().unwrap();
+    assert_eq!(
+        (
+            band.judged,
+            band.outside,
+            r(band.beyond_usd, 2),
+            band.basis_known,
+            band.outside_adj,
+            r(band.beyond_adj_usd, 2),
+        ),
+        (404, 120, 304.47, 168, 118, 338.38)
+    );
+    let worst_day = rep
+        .days
+        .iter()
+        .max_by(|a, b| a.notional_usd.total_cmp(&b.notional_usd))
+        .unwrap();
+    assert_eq!(
+        (
+            worst_day.day,
+            worst_day.n,
+            r(worst_day.notional_usd, 0),
+            r(worst_day.loss_usd, 2)
+        ),
+        (1796256000, 569, 2789826.0, 2603.30)
+    );
+}
