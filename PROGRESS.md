@@ -8,8 +8,8 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 | 2 | Liquidation scanner ported from phoenix-spike: library, `plq` CLI, cached tx fixtures, tests | done (#2) |
 | 3 | CoinGecko reference prices per the plan's tiers, cached to disk, tests on recorded fixtures | done (#4) |
 | 4 | Scoring: bps vs mark and vs reference, per market and over time; reproduce the plan's numbers | done (#5) |
-| 5 | Static dashboard: one generated HTML page | in review |
-| 6 | README for judges, docs/submission.md | todo |
+| 5 | Static dashboard: one generated HTML page | done (#8) |
+| 6 | README for judges, docs/submission.md | in review |
 
 ## Blocked
 
@@ -30,6 +30,12 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 - Phoenix per-thousand markets (`kPEPE`, `kSHIB`, `kBONK`) match CoinGecko tickers case-insensitively; their reference prices are scaled by `tokens_per_unit` (1000 unless the coin id already starts with `1000`).
 - Full keeper window (`full_keeper_window_totals`): 1,782 fills, median 3.2 bps, p90 24.8, worst 1,447.1 bps (ANSEM, 2026-11-24 09:06), $5,317.37 worse than mark on $5.59M notional, 358 better than mark. Tier A: 404 judged, 118 outside the basis-adjusted band, $338.38 beyond it. 2026-12-03 alone: 569 fills, $2.79M notional.
 - `scripts/build.sh` rebuilds `data/report.json`, `data/markets.json` and `site/index.html` offline from the committed caches; the output is byte-identical across runs. The page features the ANSEM liquidation from the go/no-go doc (`4fSCnq...`), drawn on its pool's minute candles from 30 minutes before to 30 minutes after.
+
+## Where the builder stopped (2026-12-05 07:00 EAT)
+
+- #8 (dashboard) merged, including the fix that escapes report strings written as HTML (from the commit security review; checked in headless Chrome with an XSS payload, no automated test since the crate has no JS engine).
+- The docs PR (README for judges, `docs/submission.md`) is in review.
+- Next: address any `WATCHDOG: CHANGES` on the docs PR; check the page in light mode, at narrow widths and with hover; then the follow-ups below.
 
 ## Follow-ups
 
