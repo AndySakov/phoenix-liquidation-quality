@@ -27,3 +27,4 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 - The spike printed only the post-fill book, not spot, despite plan section 1 step 3.
 
 - Tests never touch the network. RPC and CoinGecko calls happen only in CLI commands and read from or write to the on-disk cache.
+- Phoenix per-thousand markets (`kPEPE`, `kSHIB`, `kBONK`) match CoinGecko tickers case-insensitively; their reference prices are scaled by `tokens_per_unit` (1000 unless the coin id already starts with `1000`). Follow-up: kBONK maps to CoinGecko `1000bonk`, which is not Solana-native, so it stays tier B although BONK has Solana pools.
