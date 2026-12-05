@@ -135,3 +135,30 @@ fn plan_sample_decodes_to_249_fills_in_33_markets() {
         .sum();
     assert_eq!(mark, 351_730_209_237);
 }
+
+#[test]
+fn full_keeper_window_decodes_to_1782_fills_from_one_liquidator() {
+    let sigs = fs::read_to_string(data().join("keeper_sigs.txt")).unwrap();
+    let mut without = 0;
+    let mut rows = Vec::new();
+    for s in sigs.lines() {
+        let found = liquidations(s, &cached(s)).unwrap();
+        if found.is_empty() {
+            without += 1;
+        }
+        rows.extend(found);
+    }
+    assert_eq!(sigs.lines().count(), 1786);
+    assert_eq!(without, 4);
+    assert_eq!(rows.len(), 1782);
+    let markets: BTreeSet<&str> = rows.iter().map(|r| r.market.symbol.as_str()).collect();
+    assert_eq!(markets.len(), 69);
+    let liquidators: BTreeSet<&str> = rows.iter().map(|r| r.liquidator.as_str()).collect();
+    assert_eq!(
+        liquidators,
+        BTreeSet::from(["BP7sV1VFnbPMPyJX1tZNbXHbZkyLNFEaBWJhyMvkbxKz"])
+    );
+    assert_eq!(rows.iter().filter(|r| r.summary.is_some()).count(), 921);
+    assert_eq!(rows.iter().map(|r| r.block_time).min(), Some(1795486976));
+    assert_eq!(rows.iter().map(|r| r.block_time).max(), Some(1796416607));
+}
