@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     coingecko::{Client, Coin, Endpoint, MarketChart, Ohlcv, PhoenixTickers, Pools, TokenSide},
     decode::Liquidation,
+    score::ticks_to_px,
 };
 
 pub const WSOL_MINT: &str = "So11111111111111111111111111111111111111112";
@@ -104,6 +105,13 @@ pub struct Candle {
     pub volume: f64,
 }
 
+impl Candle {
+    /// `(high + low + close) / 3`.
+    pub fn typical(&self) -> f64 {
+        (self.high + self.low + self.close) / 3.0
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PricePoint {
     pub t: i64,
@@ -135,6 +143,26 @@ pub struct Fill {
     pub liq: Liquidation,
     pub tier: Tier,
     pub reference: FillRef,
+    /// The reference price is more than [`MAX_REF_MARK_GAP`] from Phoenix mark.
+    pub ref_off_mark: bool,
+}
+
+/// A reference this far from Phoenix mark is more likely a wrong mapping or `tokens_per_unit`
+/// (off by 1000x) than a market move.
+pub const MAX_REF_MARK_GAP: f64 = 0.2;
+
+/// Whether `reference` is more than [`MAX_REF_MARK_GAP`] from the fill's mark: the minute's
+/// typical price for a pool candle, the hourly price for a coin. `false` without a price.
+pub fn ref_off_mark(liq: &Liquidation, reference: &FillRef) -> bool {
+    let px = match reference {
+        FillRef::PoolMinute {
+            candle: Some(c), ..
+        } => c.typical(),
+        FillRef::CoinHourly { point: Some(p), .. } => p.price_usd,
+        _ => return false,
+    };
+    let mark = ticks_to_px(liq.mark_ticks, liq);
+    mark > 0.0 && (px / mark - 1.0).abs() > MAX_REF_MARK_GAP
 }
 
 /// Map one Phoenix symbol to its reference using the CoinGecko Phoenix ticker list, matching
@@ -329,6 +357,7 @@ pub fn attach(
         };
         fills.push(Fill {
             tier: market.tier(),
+            ref_off_mark: ref_off_mark(&liq, &reference),
             liq,
             reference,
         });
