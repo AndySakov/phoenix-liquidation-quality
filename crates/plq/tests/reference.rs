@@ -321,6 +321,8 @@ fn identifiers_that_could_escape_the_cache_dir_are_refused() {
 
 const KPEPE: &str =
     "4n79qbiptdGoficuELQoFN3pyVcCQBk7FeXfeR1FAd8dfDJai9SBuXH1uREUF6ZcqU5m89tKDmTZXM3m7MGfQ8HP";
+const ANSEM: &str =
+    "4fSCnqEgifEnmJy53deGxSrAqWHtBjZvSU1KDmQodLzeghsJGYw2SNJkdaUB14qWD4fQdFxCGrfEBGZY6fY1pPPu";
 const KBONK: &str =
     "4TDpRU4htc4teBuJfZvR3eJn9c8Uq4g3m4UHxrfHrZeQrxGqU2aasBNRjYqDZDvshFrAdHPpUiTQ8vNJj3YxD6mj";
 
@@ -400,5 +402,78 @@ fn full_keeper_window_resolves_offline_from_the_committed_cache() {
             ((Tier::C, false), 316),
             ((Tier::D, false), 17),
         ])
+    );
+}
+
+#[test]
+fn a_per_thousand_pool_market_scales_the_minute_candle_by_1000() {
+    // A copy of the cache whose Phoenix listing also has ANSEM per thousand, as `KANSEM`.
+    let cg = std::env::temp_dir().join(format!("plq-per-thousand-{}", std::process::id()));
+    fs::create_dir_all(&cg).unwrap();
+    for e in fs::read_dir(data().join("cg")).unwrap() {
+        let e = e.unwrap();
+        fs::copy(e.path(), cg.join(e.file_name())).unwrap();
+    }
+    let listing = cg.join(Endpoint::PhoenixTickers.cache_name());
+    let mut tickers: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&listing).unwrap()).unwrap();
+    let list = tickers["tickers"].as_array_mut().unwrap();
+    let mut kansem = list
+        .iter()
+        .find(|t| t["symbol"] == "ANSEM")
+        .unwrap()
+        .clone();
+    kansem["symbol"] = "KANSEM".into();
+    list.push(kansem);
+    fs::write(&listing, tickers.to_string()).unwrap();
+
+    let cache = TxCache::new(data().join("tx"));
+    let ansem = liquidations(ANSEM, &cache.get(ANSEM).unwrap().unwrap()).unwrap();
+    let mut kansem = ansem.clone();
+    for l in &mut kansem {
+        l.market.symbol = "kANSEM".into();
+    }
+    let liqs = [ansem, kansem].concat();
+    let (markets, fills) = attach(&mut Client::new(Access::Keyless, &cg, true), liqs).unwrap();
+    fs::remove_dir_all(&cg).unwrap();
+
+    let units: Vec<(&str, Tier, u32)> = markets
+        .iter()
+        .map(|m| (m.symbol.as_str(), m.tier, m.tokens_per_unit))
+        .collect();
+    assert_eq!(
+        units,
+        vec![("ANSEM", Tier::A, 1), ("kANSEM", Tier::A, 1000)]
+    );
+    let candles: Vec<&Candle> = fills
+        .iter()
+        .map(|f| match &f.reference {
+            FillRef::PoolMinute {
+                candle: Some(c), ..
+            } => c,
+            r => panic!("{r:?}"),
+        })
+        .collect();
+    assert_eq!(
+        candles,
+        vec![
+            &Candle {
+                t: 1795511040,
+                open: 0.022699894414947512,
+                high: 0.022813292475672382,
+                low: 0.021427516030900588,
+                close: 0.02165010875641655,
+                volume: 54932.0465913735
+            },
+            // Prices per thousand tokens; volume is in USD and stays.
+            &Candle {
+                t: 1795511040,
+                open: 22.69989441494751,
+                high: 22.813292475672384,
+                low: 21.427516030900588,
+                close: 21.65010875641655,
+                volume: 54932.0465913735
+            },
+        ]
     );
 }
