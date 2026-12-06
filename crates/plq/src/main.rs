@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     fs,
     io::{self, BufWriter, Write},
     path::PathBuf,
@@ -177,6 +178,16 @@ fn main() -> Result<()> {
             let rows: Vec<Liquidation> = read_jsonl(&liqs)?;
             let mut client = coingecko::Client::new(access, cache, offline);
             let (markets, fills) = reference::attach(&mut client, rows)?;
+            let mut off_mark: BTreeMap<&str, usize> = BTreeMap::new();
+            for f in fills.iter().filter(|f| f.ref_off_mark) {
+                *off_mark.entry(&f.liq.market.symbol).or_default() += 1;
+            }
+            for (symbol, n) in off_mark {
+                eprintln!(
+                    "warning: {n} {symbol} fills have a reference more than {:.0}% from Phoenix mark",
+                    reference::MAX_REF_MARK_GAP * 100.0
+                );
+            }
             fs::write(&markets_out, serde_json::to_string_pretty(&markets)? + "\n")?;
             let mut out = BufWriter::new(io::stdout().lock());
             for f in &fills {

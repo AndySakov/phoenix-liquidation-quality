@@ -7,9 +7,10 @@ use plq::{
     decode::liquidations,
     reference::{
         Candle, FillRef, MarketRef, PricePoint, Tier, WSOL_MINT, attach, hour_ending_at_or_after,
-        nearest_point, pool_minute, resolve_market, tokens_per_unit,
+        nearest_point, pool_minute, ref_off_mark, resolve_market, tokens_per_unit,
     },
     rpc::TxCache,
+    score::ticks_to_px,
 };
 
 fn data() -> PathBuf {
@@ -321,6 +322,8 @@ fn identifiers_that_could_escape_the_cache_dir_are_refused() {
 
 const KPEPE: &str =
     "4n79qbiptdGoficuELQoFN3pyVcCQBk7FeXfeR1FAd8dfDJai9SBuXH1uREUF6ZcqU5m89tKDmTZXM3m7MGfQ8HP";
+const ANSEM: &str =
+    "4fSCnqEgifEnmJy53deGxSrAqWHtBjZvSU1KDmQodLzeghsJGYw2SNJkdaUB14qWD4fQdFxCGrfEBGZY6fY1pPPu";
 const KBONK: &str =
     "4TDpRU4htc4teBuJfZvR3eJn9c8Uq4g3m4UHxrfHrZeQrxGqU2aasBNRjYqDZDvshFrAdHPpUiTQ8vNJj3YxD6mj";
 
@@ -401,4 +404,64 @@ fn full_keeper_window_resolves_offline_from_the_committed_cache() {
             ((Tier::D, false), 17),
         ])
     );
+    assert_eq!(fills.iter().filter(|f| f.ref_off_mark).count(), 0);
+}
+
+#[test]
+fn a_reference_more_than_a_fifth_from_mark_is_flagged() {
+    let cache = TxCache::new(data().join("tx"));
+    let attached = |sigs: &[&str]| {
+        let liqs = sigs
+            .iter()
+            .flat_map(|s| liquidations(s, &cache.get(s).unwrap().unwrap()).unwrap())
+            .collect();
+        attach(&mut offline(), liqs).unwrap().1
+    };
+    let fills = [attached(&[KPEPE, KBONK]), attached(&[ANSEM])].concat();
+    let flags: Vec<(&str, bool)> = fills
+        .iter()
+        .map(|f| (f.liq.market.symbol.as_str(), f.ref_off_mark))
+        .collect();
+    assert_eq!(
+        flags,
+        vec![("kPEPE", false), ("kBONK", false), ("ANSEM", false)]
+    );
+
+    // kPEPE priced per token, as with tokens_per_unit 1: 1000x under mark.
+    let pepe = &fills[0];
+    let per_token = FillRef::CoinHourly {
+        coin_id: "pepe".into(),
+        point: Some(PricePoint {
+            t: 1796094000,
+            price_usd: 0.0036704252142417144 / 1000.0,
+        }),
+    };
+    assert!(ref_off_mark(&pepe.liq, &per_token));
+
+    // In the ANSEM crash the pool sat 12% under mark: not flagged. The cut is at 20%.
+    let ansem = &fills[2];
+    let FillRef::PoolMinute {
+        candle: Some(c), ..
+    } = &ansem.reference
+    else {
+        panic!("ANSEM has a pool candle");
+    };
+    let mark = ticks_to_px(ansem.liq.mark_ticks, &ansem.liq);
+    assert_eq!((mark, c.typical()), (0.02508, 0.021963639087663172));
+    let at = |ratio: f64| FillRef::PoolMinute {
+        pool: "p".into(),
+        candle: Some(Candle {
+            t: c.t,
+            open: mark * ratio,
+            high: mark * ratio,
+            low: mark * ratio,
+            close: mark * ratio,
+            volume: 0.0,
+        }),
+    };
+    let cut: Vec<bool> = [0.79, 0.81, 1.19, 1.21]
+        .iter()
+        .map(|r| ref_off_mark(&ansem.liq, &at(*r)))
+        .collect();
+    assert_eq!(cut, vec![true, false, false, true]);
 }

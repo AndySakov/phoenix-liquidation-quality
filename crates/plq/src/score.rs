@@ -99,7 +99,7 @@ pub fn score(f: &Fill) -> Option<Scored> {
         FillRef::PoolMinute {
             candle: Some(c), ..
         } => {
-            let typical = (c.high + c.low + c.close) / 3.0;
+            let typical = c.typical();
             let beyond_bps = beyond(l.side, fill_px, c.low, c.high);
             let basis = phoenix_spot_px
                 .filter(|s| *s > 0.0)

@@ -31,7 +31,8 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 - Full keeper window (`full_keeper_window_totals`): 1,782 fills, median 3.2 bps, p90 24.8, worst 1,447.1 bps (ANSEM, 2026-11-24 09:06), $5,317.37 worse than mark on $5.59M notional, 358 better than mark. Tier A: 404 judged, 118 outside the basis-adjusted band, $338.38 beyond it. 2026-12-03 alone: 569 fills, $2.79M notional.
 - `scripts/build.sh` rebuilds `data/report.json`, `data/markets.json` and `site/index.html` offline from the committed caches; the output is byte-identical across runs. The page features the ANSEM liquidation from the go/no-go doc (`4fSCnq...`), drawn on its pool's minute candles from 30 minutes before to 30 minutes after.
 
+- Reference guard: `attach` sets `ref_off_mark` on a fill whose reference (pool typical price or hourly price) is more than 20% from Phoenix mark, and `plq refs` prints a warning per market. No fill in the full window is flagged; the ANSEM crash, the largest gap, is 12%.
+
 ## Follow-ups
 
 - kBONK maps to CoinGecko `1000bonk`, which is not Solana-native, so it stays tier B although BONK has Solana pools. Mapping it to BONK's pool would exercise the per-thousand candle scaling, which has no test yet.
-- Guard in `attach`: flag a fill whose reference is more than ~20% from Phoenix mark, so a wrong `tokens_per_unit` (off by 1000x) can't pass silently.
