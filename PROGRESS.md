@@ -35,7 +35,8 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 
 - #8 (dashboard) merged, including the fix that escapes report strings written as HTML (from the commit security review; checked in headless Chrome with an XSS payload, no automated test since the crate has no JS engine).
 - The docs PR (README for judges, `docs/submission.md`) is in review.
-- Next: address any `WATCHDOG: CHANGES` on the docs PR; check the page in light mode, at narrow widths and with hover; then the follow-ups below.
+- 2026-12-06: the watchdog's changes on the docs PR are addressed (raw beyond-band figures stated next to the adjusted ones, the `cargo test` claim narrowed to what is pinned). The reference guard and the per-thousand candle test are in their own PRs.
+- Still unchecked: the page in light mode, at narrow widths and with hover. Do it before recording the demo; shots 2 to 5 rely on hover.
 
 ## Follow-ups
 

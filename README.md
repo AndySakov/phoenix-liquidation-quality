@@ -16,7 +16,7 @@ When a position on Phoenix is liquidated, the keeper sends an immediate-or-cance
 - **Most fills are clean.** Median 3.2 bps worse than Phoenix mark, p90 24.8 bps. In total $5,317 worse than mark; 358 fills were better than mark.
 - **3 December carried half the window.** 569 fills and $2.79M notional in one UTC day, as BTC fell about a quarter over the window on CoinGecko's hourly price.
 - **The tail is where it matters, and mark alone gets it wrong.** On 24 Nov between 09:03 and 09:06 UTC, four ANSEM liquidations filled 1,159 to 1,447 bps under Phoenix mark. Every one sat inside the 1-minute range of ANSEM's main Solana pool on CoinGecko's onchain data. The fills were at spot; Phoenix's mark sat 13 to 18% above the pool's typical price for those minutes: it lagged a falling market, and so did Phoenix's oracle.
-- **Against an independent spot price**, 404 fills (tier A, Solana-native tokens) can be judged at 1-minute resolution. 118 filled outside the pool's range for their minute, $338 beyond it in total (basis-adjusted).
+- **Against an independent spot price**, 404 fills (tier A, Solana-native tokens) can be judged at 1-minute resolution. 120 filled outside the pool's range for their minute, $304 beyond it in total. With the range shifted by Phoenix's basis where Phoenix emitted its oracle spot, 118 fills and $338; the page shows this adjusted figure.
 
 ## Method
 
@@ -47,8 +47,10 @@ Everything the page is built from is committed: `data/keeper_sigs.txt`, the raw 
 ```sh
 ./scripts/build.sh        # offline: rebuilds data/report.json and site/index.html
 open site/index.html
-cargo test                # offline; asserts the numbers above against the cached data
+cargo test                # offline; asserts the headline totals, tier counts and beyond-band figures
 ```
+
+The other figures (the 3 December day, the ANSEM fills, tier shares) are read from `data/report.json`, which `build.sh` regenerates; BTC's fall is from the cached CoinGecko hourly prices.
 
 To refresh from the network instead, `FETCH=1 ./scripts/build.sh` fetches any cache miss. Set `COINGECKO_API_KEY` to a CoinGecko Demo key to use the Demo API; the key is read from the environment only and sent only as a request header. To extend the window, regenerate the signature list with `target/release/plq sigs BP7sV1VFnbPMPyJX1tZNbXHbZkyLNFEaBWJhyMvkbxKz --pages 2 > data/keeper_sigs.txt`.
 
@@ -57,10 +59,10 @@ Requires a stable Rust toolchain (the crate declares 1.89 as its minimum; built 
 ## Limits
 
 - **One keeper.** Every fill in the window names the same liquidator wallet. Other liquidators were not searched for, so "all liquidations" means all of this keeper's.
-- **Ten and a half days.** The window is the keeper's two most recent signature pages; older history was not fetched.
+- **About 11 days.** The window is the keeper's two most recent signature pages; older history was not fetched.
 - **1-minute resolution.** A minute's range is wide for liquid markets (SOL median about 66 bps), so only tail events can be judged against spot. Inside the range, a fill can't be told from a fair one.
 - **Coverage is uneven.** 23% of fills are tier A. BTC and ETH get only hourly context; stocks and FX get no CoinGecko reference.
-- **Basis.** Phoenix's oracle spot is present for about half the fills and lags in crashes (ANSEM: oracle 0.02688 against a pool trading 0.0214 to 0.0228), so the basis-adjusted figure is shown next to the raw one.
+- **Basis.** Phoenix's oracle spot is present for about half the fills and lags in crashes (ANSEM: oracle 0.02688 against a pool trading 0.0214 to 0.0228), so the findings above give the raw figure first and the adjusted one after it.
 - **Reference pool choice.** The highest-volume pool when the data was cached, not at each fill.
 - **Keyless data.** The committed onchain candles came from GeckoTerminal's keyless API, not the CoinGecko Demo API; they are assumed identical.
 - **"Worse than mark" is not a loss to anyone by itself.** Mark is Phoenix's own price. This is analytics on public data, not a judgment of Phoenix.
