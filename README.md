@@ -1,3 +1,78 @@
 # Phoenix liquidation quality
 
-Scores every Phoenix perps liquidation against CoinGecko reference prices. Entry for the CoinGecko x Superteam Long Tail hackathon (Analytics, Data & Media track). Plan: see docs/plan.md.
+For every liquidation on Phoenix perps, how much worse than a fair price the forced fill executed, and why: a thin book, or a mark that lagged spot.
+
+Entry for the CoinGecko x Superteam Long Tail hackathon, Analytics, Data & Media track.
+
+**Open `site/index.html`** in a browser. It is one static file with the data inlined: no server, no network.
+
+## The problem
+
+When a position on Phoenix is liquidated, the keeper sends an immediate-or-cancel order into the book. The trader eats whatever price that order gets. Phoenix records the fill against its own mark price, so "how bad was it" is answerable on chain. "Was the book thin, or was the mark wrong?" is not: that needs a price from outside Phoenix. CoinGecko supplies it.
+
+## What we found (24 Nov to 4 Dec 2026)
+
+- **1,782 liquidation fills, $5.59M notional, 69 markets, one keeper wallet.**
+- **Most fills are clean.** Median 3.2 bps worse than Phoenix mark, p90 24.8 bps. In total $5,317 worse than mark; 358 fills were better than mark.
+- **3 December carried half the window.** 569 fills and $2.79M notional in one UTC day, as BTC fell about a quarter over the window on CoinGecko's hourly price.
+- **The tail is where it matters, and mark alone gets it wrong.** On 24 Nov between 09:03 and 09:06 UTC, four ANSEM liquidations filled 1,159 to 1,447 bps under Phoenix mark. Every one sat inside the 1-minute range of ANSEM's main Solana pool on CoinGecko's onchain data. The fills were at spot; Phoenix's mark sat 13 to 18% above the pool's typical price for those minutes: it lagged a falling market, and so did Phoenix's oracle.
+- **Against an independent spot price**, 404 fills (tier A, Solana-native tokens) can be judged at 1-minute resolution. 120 filled outside the pool's range for their minute, $304 beyond it in total. With the range shifted by Phoenix's basis where Phoenix emitted its oracle spot, 118 fills and $338; the page shows this adjusted figure.
+
+## Method
+
+1. **Liquidations.** `plq sigs` lists the keeper's transactions (`getSignaturesForAddress` on `BP7sV1VFnbPMPyJX1tZNbXHbZkyLNFEaBWJhyMvkbxKz`). `plq liqs` fetches each one (`getTransaction`, cached in `data/tx/`) and decodes Phoenix's self-CPI events with `phoenix-rise-events`: the `LiquidationWithFee` quantities, the market header, the side of the forced order, the book it left and Phoenix's mark and oracle spot where emitted.
+2. **Fill vs mark.** Mark notional = mark price × base lots filled. Loss vs mark = mark notional − filled notional for a sell (closing a long), the reverse for a buy, with filled notional taken from the event's `filled_notional`. bps = loss ÷ mark notional.
+3. **Reference price, by tier.** CoinGecko's Phoenix exchange listing (`/derivatives/exchanges/phoenix`) maps each Phoenix market to a CoinGecko coin or RWA.
+   - **A, Solana-native tokens** (SOL, ANSEM, JUP, MET, BP, PUMP, ...): the 1-minute candle of the token's highest-volume Solana pool from CoinGecko's onchain data. Only the part of a fill beyond the minute's range counts against it: a sell below the low, a buy above the high. Where Phoenix emitted its oracle spot, the range is first shifted by Phoenix's basis (mark ÷ spot).
+   - **B, other crypto** (BTC, ETH, ZEC, ...): CoinGecko's hourly price, shown for context. Too coarse to judge a fill.
+   - **C, stocks, ETFs, commodities** (ANT, NVDA, GOLD, ...): no CoinGecko minute data; only Phoenix's own oracle.
+   - **D, FX and unmapped.**
+4. **Report and page.** `plq report` aggregates per market and per day; `plq site` writes the page.
+
+## Data sources
+
+| Source | Used for | Access |
+|---|---|---|
+| Solana mainnet, public RPC | keeper signatures, raw transactions | read-only; nothing is signed or sent |
+| CoinGecko `/derivatives/exchanges/phoenix` | market universe, coin and RWA mapping | keyless API |
+| CoinGecko `/coins/{id}`, `/coins/{id}/market_chart/range` | Solana mint per coin, hourly prices | keyless API |
+| CoinGecko onchain: token pools, pool 1-minute OHLCV | tier A reference | GeckoTerminal keyless API (CoinGecko's onchain source); the CoinGecko Demo API under `/onchain` when `COINGECKO_API_KEY` is set |
+
+Data by [CoinGecko API](https://www.coingecko.com/en/api).
+
+## Reproduce
+
+Everything the page is built from is committed: `data/keeper_sigs.txt`, the raw transactions in `data/tx/` and the CoinGecko responses in `data/cg/`.
+
+```sh
+./scripts/build.sh        # offline: rebuilds data/report.json and site/index.html
+open site/index.html
+cargo test                # offline; asserts the headline totals, tier counts and beyond-band figures
+```
+
+The other figures (the 3 December day, the ANSEM fills, tier shares) are read from `data/report.json`, which `build.sh` regenerates; BTC's fall is from the cached CoinGecko hourly prices.
+
+To refresh from the network instead, `FETCH=1 ./scripts/build.sh` fetches any cache miss. Set `COINGECKO_API_KEY` to a CoinGecko Demo key to use the Demo API; the key is read from the environment only and sent only as a request header. To extend the window, regenerate the signature list with `target/release/plq sigs BP7sV1VFnbPMPyJX1tZNbXHbZkyLNFEaBWJhyMvkbxKz --pages 2 > data/keeper_sigs.txt`.
+
+Requires a stable Rust toolchain (the crate declares 1.89 as its minimum; built and tested on 1.98).
+
+## Limits
+
+- **One keeper.** Every fill in the window names the same liquidator wallet. Other liquidators were not searched for, so "all liquidations" means all of this keeper's.
+- **About 11 days.** The window is the keeper's two most recent signature pages; older history was not fetched.
+- **1-minute resolution.** A minute's range is wide for liquid markets (SOL median about 66 bps), so only tail events can be judged against spot. Inside the range, a fill can't be told from a fair one.
+- **Coverage is uneven.** 23% of fills are tier A. BTC and ETH get only hourly context; stocks and FX get no CoinGecko reference.
+- **Basis.** Phoenix's oracle spot is present for about half the fills and lags in crashes (ANSEM: oracle 0.02688 against a pool trading 0.0214 to 0.0228), so the findings above give the raw figure first and the adjusted one after it.
+- **Reference pool choice.** The highest-volume pool when the data was cached, not at each fill.
+- **Keyless data.** The committed onchain candles came from GeckoTerminal's keyless API, not the CoinGecko Demo API; they are assumed identical.
+- **"Worse than mark" is not a loss to anyone by itself.** Mark is Phoenix's own price. This is analytics on public data, not a judgment of Phoenix.
+
+## Layout
+
+```
+crates/plq/src/   decode (tx → liquidations), rpc, coingecko, reference (tiers), score, report, site
+crates/plq/assets/index.html   page template
+data/             keeper_sigs.txt, tx/ (raw transactions), cg/ (CoinGecko responses), report.json, markets.json
+site/index.html   the generated page
+docs/             plan.md (the plan this was built from), submission.md
+```
