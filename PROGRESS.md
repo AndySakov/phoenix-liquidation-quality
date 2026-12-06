@@ -30,8 +30,7 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 - Phoenix per-thousand markets (`kPEPE`, `kSHIB`, `kBONK`) match CoinGecko tickers case-insensitively; their reference prices are scaled by `tokens_per_unit` (1000 unless the coin id already starts with `1000`).
 - Full keeper window (`full_keeper_window_totals`): 1,782 fills, median 3.2 bps, p90 24.8, worst 1,447.1 bps (ANSEM, 2026-11-24 09:06), $5,317.37 worse than mark on $5.59M notional, 358 better than mark. Tier A: 404 judged, 118 outside the basis-adjusted band, $338.38 beyond it. 2026-12-03 alone: 569 fills, $2.79M notional.
 - `scripts/build.sh` rebuilds `data/report.json`, `data/markets.json` and `site/index.html` offline from the committed caches; the output is byte-identical across runs. The page features the ANSEM liquidation from the go/no-go doc (`4fSCnq...`), drawn on its pool's minute candles from 30 minutes before to 30 minutes after.
-
-- Reference guard: `attach` sets `ref_off_mark` on a fill whose reference (pool typical price or hourly price) is more than 20% from Phoenix mark, and `plq refs` prints a warning per market. No fill in the full window is flagged; the ANSEM crash, the largest gap, is 12%.
+- Reference guard: `attach` sets `ref_off_mark` on a fill whose reference (pool typical price or hourly price) is more than 20% from Phoenix mark, and `plq refs` prints a warning per market. No fill in the full window is flagged (pinned in `full_keeper_window_resolves_offline_from_the_committed_cache`).
 
 ## Follow-ups
 
