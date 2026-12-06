@@ -41,4 +41,4 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 
 ## Follow-ups
 
-- kBONK maps to CoinGecko `1000bonk`, which is not Solana-native, so it stays tier B although BONK has Solana pools. Mapping it to BONK's pool would exercise the per-thousand candle scaling, which has no test yet.
+- kBONK maps to CoinGecko `1000bonk`, which is not Solana-native, so it stays tier B although BONK has Solana pools. The per-thousand candle scaling it would use is tested with a synthetic `kANSEM` market (`a_per_thousand_pool_market_scales_the_minute_candle_by_1000`).
