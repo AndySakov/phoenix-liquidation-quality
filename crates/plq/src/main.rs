@@ -44,6 +44,9 @@ enum Cmd {
         /// Start below this signature.
         #[arg(long)]
         before: Option<String>,
+        /// Stop at the first signature older than this unix time (seconds).
+        #[arg(long)]
+        since: Option<i64>,
     },
     /// Decode the liquidations in each listed transaction as JSON lines on stdout.
     Liqs {
@@ -67,6 +70,9 @@ enum Cmd {
         /// Fail on a cache miss instead of fetching.
         #[arg(long)]
         offline: bool,
+        /// Fetch token pools and pool candles again, replacing cached ones.
+        #[arg(long)]
+        refetch_onchain: bool,
     },
     /// Build the static dashboard from a report.
     Site {
@@ -82,6 +88,9 @@ enum Cmd {
         /// Fail on a cache miss instead of fetching.
         #[arg(long)]
         offline: bool,
+        /// Fetch token pools and pool candles again, replacing cached ones.
+        #[arg(long)]
+        refetch_onchain: bool,
     },
     /// Score fills against mark and reference; write the report and print the tables.
     Report {
@@ -107,19 +116,28 @@ fn main() -> Result<()> {
             address,
             pages,
             before,
+            since,
         } => {
             let rpc = Rpc::from_env();
             let mut out = BufWriter::new(io::stdout().lock());
             let mut before = before;
-            for _ in 0..pages {
+            'pages: for _ in 0..pages {
                 let page = rpc.signatures(&address, before.as_deref())?;
                 let Some(last) = page.last() else { break };
                 before = Some(last.signature.clone());
-                for s in page.iter().filter(|s| s.err.is_none()) {
-                    writeln!(out, "{}", s.signature)?;
+                for s in &page {
+                    if let (Some(since), Some(t)) = (since, s.block_time)
+                        && t < since
+                    {
+                        break 'pages;
+                    }
+                    if s.err.is_none() {
+                        writeln!(out, "{}", s.signature)?;
+                    }
                 }
                 out.flush()?;
             }
+            out.flush()?;
         }
         Cmd::Liqs {
             sigs,
@@ -166,17 +184,20 @@ fn main() -> Result<()> {
             cache,
             markets_out,
             offline,
+            refetch_onchain,
         } => {
             let access = Access::from_env();
             if matches!(access, Access::Keyless) {
                 eprintln!(
-                    "{} is unset: using the {}",
+                    "{} and {} are unset: using the {}",
+                    coingecko::PRO_KEY_ENV,
                     coingecko::KEY_ENV,
                     access.label()
                 );
             }
             let rows: Vec<Liquidation> = read_jsonl(&liqs)?;
-            let mut client = coingecko::Client::new(access, cache, offline);
+            let mut client =
+                coingecko::Client::new(access, cache, offline).refetch_onchain(refetch_onchain);
             let (markets, fills) = reference::attach(&mut client, rows)?;
             let mut off_mark: BTreeMap<&str, usize> = BTreeMap::new();
             for f in fills.iter().filter(|f| f.ref_off_mark) {
@@ -216,12 +237,14 @@ fn main() -> Result<()> {
             feature,
             out,
             offline,
+            refetch_onchain,
         } => {
             let r: Report = serde_json::from_str(
                 &fs::read_to_string(&report)
                     .with_context(|| format!("read {}", report.display()))?,
             )?;
-            let mut client = coingecko::Client::new(Access::from_env(), cache, offline);
+            let mut client = coingecko::Client::new(Access::from_env(), cache, offline)
+                .refetch_onchain(refetch_onchain);
             let drilldowns = feature
                 .iter()
                 .map(|sig| site::drilldown(&mut client, &r, sig))

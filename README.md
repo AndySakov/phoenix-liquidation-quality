@@ -36,7 +36,7 @@ When a position on Phoenix is liquidated, the keeper sends an immediate-or-cance
 | Solana mainnet, public RPC | keeper signatures, raw transactions | read-only; nothing is signed or sent |
 | CoinGecko `/derivatives/exchanges/phoenix` | market universe, coin and RWA mapping | keyless API |
 | CoinGecko `/coins/{id}`, `/coins/{id}/market_chart/range` | Solana mint per coin, hourly prices | keyless API |
-| CoinGecko onchain: token pools, pool 1-minute OHLCV | tier A reference | GeckoTerminal keyless API (CoinGecko's onchain source); the CoinGecko Demo API under `/onchain` when `COINGECKO_API_KEY` is set |
+| CoinGecko onchain: token pools, pool 1-minute OHLCV | tier A reference | CoinGecko Pro API under `/onchain` when `COINGECKO_PRO_API_KEY` is set, the Demo API when `COINGECKO_API_KEY` is set, else GeckoTerminal's keyless API (CoinGecko's onchain source) |
 
 Data by [CoinGecko API](https://www.coingecko.com/en/api).
 
@@ -52,7 +52,9 @@ cargo test                # offline; asserts the headline totals, tier counts an
 
 The other figures (the 3 December day, the ANSEM fills, tier shares) are read from `data/report.json`, which `build.sh` regenerates; BTC's fall is from the cached CoinGecko hourly prices.
 
-To refresh from the network instead, `FETCH=1 ./scripts/build.sh` fetches any cache miss. Set `COINGECKO_API_KEY` to a CoinGecko Demo key to use the Demo API; the key is read from the environment only and sent only as a request header. To extend the window, regenerate the signature list with `target/release/plq sigs BP7sV1VFnbPMPyJX1tZNbXHbZkyLNFEaBWJhyMvkbxKz --pages 2 > data/keeper_sigs.txt`.
+To refresh from the network instead, `FETCH=1 ./scripts/build.sh` fetches any cache miss. Set `COINGECKO_PRO_API_KEY` to a paid CoinGecko key (such as the hackathon's Analyst plan) to use the Pro API, or `COINGECKO_API_KEY` to a Demo key; the key is read from the environment only and sent only as a request header. `REFETCH_ONCHAIN=1 ./scripts/build.sh` fetches the token pools and minute candles again through that API, replacing the cached GeckoTerminal responses.
+
+To extend the window to now, `./scripts/refresh.sh` lists the keeper's signatures from 24 Nov 2026 to the newest (`SINCE` sets another start, in unix seconds), fetches what isn't cached and rebuilds; with `COINGECKO_PRO_API_KEY` set it also refetches the onchain data. It needs network access to Solana mainnet RPC (`RPC` sets another endpoint).
 
 Requires a stable Rust toolchain (the crate declares 1.89 as its minimum; built and tested on 1.98).
 

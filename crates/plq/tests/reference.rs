@@ -53,6 +53,41 @@ fn onchain_requests_go_to_geckoterminal_without_a_key_and_to_coingecko_with_one(
 }
 
 #[test]
+fn a_pro_key_sends_every_request_to_the_pro_api() {
+    let pro = Access::pro("test-key-value-1234");
+    let ep = Endpoint::PoolMinutes {
+        network: "solana".into(),
+        pool: "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE".into(),
+        before: 1795492800,
+        token: TokenSide::Base,
+    };
+    let path = "/networks/solana/pools/Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE/ohlcv/minute?aggregate=1&before_timestamp=1795492800&limit=60&currency=usd&token=base";
+    assert_eq!(
+        ep.url(&pro),
+        format!("https://pro-api.coingecko.com/api/v3/onchain{path}")
+    );
+    assert_eq!(
+        Endpoint::PhoenixTickers.url(&pro),
+        "https://pro-api.coingecko.com/api/v3/derivatives/exchanges/phoenix?include_tickers=all"
+    );
+    assert!(!ep.url(&pro).contains("test-key-value-1234"));
+    assert_eq!(format!("{pro:?}"), "Pro(ApiKey(<redacted>))");
+}
+
+#[test]
+fn refetch_is_ignored_offline_so_the_committed_cache_still_rebuilds() {
+    let mut c = Client::new(Access::pro("test-key-value-1234"), data().join("cg"), true)
+        .refetch_onchain(true);
+    let ep = Endpoint::PoolMinutes {
+        network: "solana".into(),
+        pool: "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE".into(),
+        before: 1795492800,
+        token: TokenSide::Base,
+    };
+    let _: Option<serde_json::Value> = c.get(&ep).unwrap();
+}
+
+#[test]
 fn api_key_never_appears_in_urls_cache_names_or_debug_output() {
     let access = demo();
     let eps = [

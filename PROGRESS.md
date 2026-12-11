@@ -13,7 +13,7 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 
 ## Blocked
 
-- BLOCKED: `COINGECKO_API_KEY` is not set in the builder's environment. Minute-level `/onchain` pool OHLCV needs a CoinGecko Demo key (plan, risk 1). Until Temi provides one, the build uses keyless endpoints and the cached GeckoTerminal candles from the spike.
+- The hackathon key is an Analyst (Pro API) key. `COINGECKO_PRO_API_KEY` now routes every request to `pro-api.coingecko.com` with the `x-cg-pro-api-key` header, and `REFETCH_ONCHAIN=1` replaces the cached GeckoTerminal candles. The committed cache still holds the GeckoTerminal responses until Temi runs `./scripts/refresh.sh` with the key set.
 
 ## Notes
 - Scoring (`plq report`) reproduces plan section 1 on the sample exactly: 249 fills, median 3.0, p90 24.8, worst 160.7 bps, $278.25 worse than mark on $351,730, 55 better than mark, and every per-market row checked (ANT, BTC). The tier A band table differs from plan section 2 by one SOL fill (47 judged, 17 outside, $33.31 beyond band, not 46/16/$33.25) because of the minute :00 fix in #4. The plan's band table sums "USD lost vs mark" over judged fills only; `BandStats.loss_usd` does the same.

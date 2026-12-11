@@ -1,13 +1,15 @@
 //! CoinGecko API access with a disk cache.
 //!
-//! With `COINGECKO_API_KEY` set, requests go to the Demo API (`api.coingecko.com/api/v3`, key
-//! in the `x-cg-demo-api-key` header, onchain data under `/onchain`). Without it, coin data
-//! comes from the keyless CoinGecko API and onchain pool data from GeckoTerminal's keyless API,
-//! CoinGecko's own source for `/onchain`. The key is only ever sent as a header: it never
+//! With `COINGECKO_PRO_API_KEY` set (a paid key, such as the hackathon's Analyst plan), requests
+//! go to the Pro API (`pro-api.coingecko.com/api/v3`, key in the `x-cg-pro-api-key` header,
+//! onchain data under `/onchain`). Else, with `COINGECKO_API_KEY` set, they go to the Demo API
+//! (`api.coingecko.com/api/v3`, key in the `x-cg-demo-api-key` header). Without either, coin
+//! data comes from the keyless CoinGecko API and onchain pool data from GeckoTerminal's keyless
+//! API, CoinGecko's own source for `/onchain`. A key is only ever sent as a header: it never
 //! appears in a URL, a cache file name, a log line or `Debug` output.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fmt, fs,
     path::PathBuf,
     thread::sleep,
@@ -19,8 +21,11 @@ use serde::{Deserialize, de::DeserializeOwned};
 
 const CG_BASE: &str = "https://api.coingecko.com/api/v3";
 const GT_BASE: &str = "https://api.geckoterminal.com/api/v2";
+const PRO_BASE: &str = "https://pro-api.coingecko.com/api/v3";
 const KEY_HEADER: &str = "x-cg-demo-api-key";
+const PRO_KEY_HEADER: &str = "x-cg-pro-api-key";
 pub const KEY_ENV: &str = "COINGECKO_API_KEY";
+pub const PRO_KEY_ENV: &str = "COINGECKO_PRO_API_KEY";
 
 #[derive(Clone)]
 pub struct ApiKey(String);
@@ -33,16 +38,31 @@ impl fmt::Debug for ApiKey {
 
 #[derive(Debug, Clone)]
 pub enum Access {
+    Pro(ApiKey),
     Demo(ApiKey),
     Keyless,
 }
 
 impl Access {
+    /// `COINGECKO_PRO_API_KEY` first, then `COINGECKO_API_KEY`, else keyless.
     pub fn from_env() -> Self {
-        match std::env::var(KEY_ENV) {
-            Ok(k) if !k.trim().is_empty() => Access::demo(k.trim()),
-            _ => Access::Keyless,
+        let var = |name: &str| {
+            std::env::var(name)
+                .ok()
+                .map(|k| k.trim().to_string())
+                .filter(|k| !k.is_empty())
+        };
+        if let Some(k) = var(PRO_KEY_ENV) {
+            Access::pro(k)
+        } else if let Some(k) = var(KEY_ENV) {
+            Access::demo(k)
+        } else {
+            Access::Keyless
         }
+    }
+
+    pub fn pro(key: impl Into<String>) -> Self {
+        Access::Pro(ApiKey(key.into()))
     }
 
     pub fn demo(key: impl Into<String>) -> Self {
@@ -51,6 +71,7 @@ impl Access {
 
     pub fn label(&self) -> &'static str {
         match self {
+            Access::Pro(_) => "CoinGecko Pro API",
             Access::Demo(_) => "CoinGecko Demo API",
             Access::Keyless => "keyless CoinGecko API and GeckoTerminal API",
         }
@@ -127,7 +148,7 @@ impl Endpoint {
         }
     }
 
-    fn onchain(&self) -> bool {
+    pub fn onchain(&self) -> bool {
         matches!(
             self,
             Endpoint::TokenPools { .. } | Endpoint::PoolMinutes { .. }
@@ -189,6 +210,8 @@ impl Endpoint {
     /// Full URL for `access`. The key is not part of it.
     pub fn url(&self, access: &Access) -> String {
         match (access, self.onchain()) {
+            (Access::Pro(_), true) => format!("{PRO_BASE}/onchain{}", self.path()),
+            (Access::Pro(_), false) => format!("{PRO_BASE}{}", self.path()),
             (Access::Demo(_), true) => format!("{CG_BASE}/onchain{}", self.path()),
             (Access::Keyless, true) => format!("{GT_BASE}{}", self.path()),
             (_, false) => format!("{CG_BASE}{}", self.path()),
@@ -208,6 +231,8 @@ pub struct Client {
     http: reqwest::blocking::Client,
     cache: PathBuf,
     offline: bool,
+    refetch_onchain: bool,
+    refetched: HashSet<String>,
     last_call: HashMap<&'static str, Instant>,
 }
 
@@ -218,8 +243,18 @@ impl Client {
             http: reqwest::blocking::Client::new(),
             cache: cache.into(),
             offline,
+            refetch_onchain: false,
+            refetched: HashSet::new(),
             last_call: HashMap::new(),
         }
+    }
+
+    /// Fetch onchain responses (token pools, pool candles) again once per run, overwriting the
+    /// cache, so data cached from GeckoTerminal can be replaced with the CoinGecko API's own.
+    /// Ignored offline.
+    pub fn refetch_onchain(mut self, on: bool) -> Self {
+        self.refetch_onchain = on;
+        self
     }
 
     pub fn access(&self) -> &Access {
@@ -231,7 +266,16 @@ impl Client {
     /// yet indexed stays until its file is deleted.
     pub fn get<T: DeserializeOwned>(&mut self, ep: &Endpoint) -> Result<Option<T>> {
         ep.validate()?;
-        let path = self.cache.join(ep.cache_name());
+        let name = ep.cache_name();
+        let path = self.cache.join(&name);
+        if self.refetch_onchain && !self.offline && ep.onchain() && !self.refetched.contains(&name)
+        {
+            let b = self.fetch(ep)?;
+            fs::create_dir_all(&self.cache)?;
+            fs::write(&path, &b)?;
+            self.refetched.insert(name);
+            return serde_json::from_slice(&b).with_context(|| format!("parse {}", path.display()));
+        }
         let bytes = match fs::read(&path) {
             Ok(b) => b,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -250,6 +294,7 @@ impl Client {
 
     fn pace(&mut self, host: &'static str) {
         let gap = match (&self.access, host) {
+            (Access::Pro(_), _) => Duration::from_millis(150),
             (Access::Demo(_), _) => Duration::from_millis(700),
             (Access::Keyless, "geckoterminal") => Duration::from_millis(2500),
             (Access::Keyless, _) => Duration::from_secs(4),
@@ -273,8 +318,10 @@ impl Client {
                 .get(&url)
                 .header("accept", "application/json")
                 .header("user-agent", "plq");
-            if let Access::Demo(ApiKey(k)) = &self.access {
-                req = req.header(KEY_HEADER, k);
+            match &self.access {
+                Access::Pro(ApiKey(k)) => req = req.header(PRO_KEY_HEADER, k),
+                Access::Demo(ApiKey(k)) => req = req.header(KEY_HEADER, k),
+                Access::Keyless => {}
             }
             let resp = req.send().with_context(|| format!("GET {url}"))?;
             match resp.status().as_u16() {
