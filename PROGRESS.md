@@ -15,6 +15,8 @@ Build queue for the plan in `docs/plan.md`. Each item is one PR reviewed by the 
 
 - The hackathon key is an Analyst (Pro API) key. `COINGECKO_PRO_API_KEY` now routes every request to `pro-api.coingecko.com` with the `x-cg-pro-api-key` header, and `REFETCH_ONCHAIN=1` replaces the cached GeckoTerminal candles. `./scripts/refresh.sh` ran with the key on 2026-12-12: every pool and candle the build uses now comes from the Pro API. 16 unused candle files from GeckoTerminal remain, for three pools no longer selected.
 
+- Trader lookup on the page: paste a Phoenix trader account (or open `#trader=` / `?trader=`) to see its liquidations, each fill vs mark and the tier A verdict. Trader accounts only: they are PDAs of the owner wallet and the committed keeper transactions never name the owner. 1,710 accounts in the window (24 Nov to 12 Dec); the page grows from 1,705,452 to 1,936,388 bytes with it.
+
 ## Notes
 - Scoring (`plq report`) reproduces plan section 1 on the sample exactly: 249 fills, median 3.0, p90 24.8, worst 160.7 bps, $278.25 worse than mark on $351,730, 55 better than mark, and every per-market row checked (ANT, BTC). The tier A band table differs from plan section 2 by one SOL fill (47 judged, 17 outside, $33.31 beyond band, not 46/16/$33.25) because of the minute :00 fix in #4. The plan's band table sums "USD lost vs mark" over judged fills only; `BandStats.loss_usd` does the same.
 - Basis adjustment: Phoenix's mark / oracle spot at the fill shifts the pool range before measuring "beyond band"; only fills where Phoenix emitted a summary get it (22 of 58 judged sample fills), the rest use the raw figure. On the sample |basis| <= 12 bps (−12.0 to +4.8, mostly negative), small next to SOL's ~68 bps median 1-minute range.

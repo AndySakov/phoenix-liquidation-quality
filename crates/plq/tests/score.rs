@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
-use std::{fs, path::PathBuf};
+use std::{collections::BTreeMap, fs, path::PathBuf};
 
 use plq::{
     coingecko::{Access, Client},
@@ -52,6 +52,10 @@ fn ansem_crash_fill_was_inside_the_pool_minute_while_mark_lagged() {
     assert_eq!(r(s.loss_usd, 2), 101.48);
     assert_eq!(s.phoenix_spot_px.map(|p| r(p, 5)), Some(0.02688));
     assert_eq!(s.limit_px.map(|p| r(p, 5)), Some(0.02132));
+    assert_eq!(
+        s.liquidated_trader,
+        "8VSZQ8VWZDvWftqH5breZiSq99mmU3h3ofMcKjhXh3SH"
+    );
     let b = s.band.unwrap();
     assert_eq!(r(b.low, 5), 0.02143);
     assert_eq!(r(b.high, 5), 0.02281);
@@ -252,5 +256,14 @@ fn full_keeper_window_totals() {
             r(worst_day.loss_usd, 2)
         ),
         (1796342400, 838, 3564092.0, 6231.60)
+    );
+    let mut per_trader: BTreeMap<&str, usize> = BTreeMap::new();
+    for f in &rep.fills {
+        *per_trader.entry(&f.liquidated_trader).or_default() += 1;
+    }
+    let most = per_trader.iter().max_by_key(|(_, n)| **n).unwrap();
+    assert_eq!(
+        (per_trader.len(), most),
+        (1710, (&"ERMhMhhxN327dGnXyHjriJxtigx3n6oL6Z5tjDfus2iD", &45))
     );
 }

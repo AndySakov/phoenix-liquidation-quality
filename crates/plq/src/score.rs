@@ -64,6 +64,8 @@ pub struct Scored {
     /// CoinGecko hourly price nearest the fill (tier B, context only).
     pub hourly_px: Option<f64>,
     pub liquidator: String,
+    /// The Phoenix trader account that was liquidated.
+    pub liquidated_trader: String,
 }
 
 fn pow10(e: i32) -> f64 {
@@ -142,6 +144,7 @@ pub fn score(f: &Fill) -> Option<Scored> {
         band,
         hourly_px,
         liquidator: l.liquidator.clone(),
+        liquidated_trader: l.liquidated_trader.clone(),
     })
 }
 

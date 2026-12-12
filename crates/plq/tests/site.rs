@@ -103,3 +103,22 @@ fn page_inlines_the_data_and_cannot_be_broken_out_of() {
     );
     assert_eq!(v["report"]["summary"]["n"], 1);
 }
+
+#[test]
+fn page_carries_each_fills_trader_and_the_lookup_keeps_the_attribution() {
+    let r = report_for(&[ANSEM]);
+    let html = render(&Page {
+        report: &r,
+        overlay: vec![],
+        drilldowns: vec![],
+        coingecko_source: "test",
+    })
+    .unwrap();
+    assert!(html.contains(r#""liquidated_trader":"8VSZQ8VWZDvWftqH5breZiSq99mmU3h3ofMcKjhXh3SH""#));
+    let card = &html[html
+        .find(r#"<section class="card" id="lookup-card">"#)
+        .unwrap()..];
+    let card = &card[..card.find("</section>").unwrap()];
+    assert!(card.contains(r#"<input id="lookup-input""#));
+    assert!(card.contains(">Data by CoinGecko API</a>"));
+}
