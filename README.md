@@ -54,7 +54,18 @@ The other figures (the 3 December day, the ANSEM fills, tier shares) are read fr
 
 To refresh from the network instead, `FETCH=1 ./scripts/build.sh` fetches any cache miss. Set `COINGECKO_PRO_API_KEY` to a paid CoinGecko key (such as the hackathon's Analyst plan) to use the Pro API, or `COINGECKO_API_KEY` to a Demo key; the key is read from the environment only and sent only as a request header. `REFETCH_ONCHAIN=1 ./scripts/build.sh` fetches the token pools and minute candles again through that API, replacing the cached GeckoTerminal responses.
 
-To extend the window to now, `./scripts/refresh.sh` lists the keeper's signatures from 24 Nov 2026 to the newest (`SINCE` sets another start, in unix seconds), fetches what isn't cached and rebuilds; with `COINGECKO_PRO_API_KEY` set it also refetches the onchain data. It needs network access to Solana mainnet RPC (`RPC` sets another endpoint).
+To extend the window to now, `./scripts/refresh.sh` lists the keeper's signatures from 24 Nov 2026 to the newest (`SINCE` sets another start, in unix seconds), fetches what isn't cached and rebuilds; with `COINGECKO_PRO_API_KEY` set it also refetches the onchain data, unless `REFETCH_ONCHAIN=0`. It needs network access to Solana mainnet RPC (`RPC` sets another endpoint). It records when the signatures were listed in `data/keeper_sigs_listed_at.txt`, which the page shows as "Data through"; without that file the page shows the time of the last fill.
+
+CoinGecko requests are retried after a connection error (such as a reset), a 429 or a 5xx, up to 6 attempts with backoff; any other status fails at once. Solana RPC calls are retried after any failure, up to 8 attempts.
+
+## Live page
+
+`.github/workflows/pages.yml` runs `./scripts/refresh.sh` and publishes `site/` to GitHub Pages: daily at 05:23 UTC, on demand (Actions > pages > Run workflow) and on every push to `main` that changes the page or its inputs.
+
+- **Secrets** (Settings > Secrets and variables > Actions), both optional: `COINGECKO_PRO_API_KEY`, a CoinGecko Pro API key; without it the job uses the keyless CoinGecko and GeckoTerminal APIs. `SOLANA_RPC_URL`, an RPC endpoint; without it, public mainnet RPC.
+- **Nothing is committed back.** The deployed page runs ahead of the committed data, so its figures move past the ones above, which are the committed snapshot. Responses fetched beyond what `main` has committed are kept in the Actions cache, so each run fetches only what is new; a committed file always wins over a cached one.
+- **A failed refresh deploys nothing.** The previous page stays up, and whatever the run fetched before failing is cached for the next run.
+- **Pages must be enabled**: a public repo (or a paid plan) and Settings > Pages > Source set to GitHub Actions.
 
 Requires a stable Rust toolchain (the crate declares 1.89 as its minimum; built and tested on 1.98).
 
