@@ -32,6 +32,7 @@ For every Phoenix perps liquidation, how much worse than a fair price the forced
 ## Checklist before submitting
 
 - [ ] Temi: CoinGecko Demo key, if the minute data should come from the Demo API rather than the keyless GeckoTerminal API (see README, Limits).
-- [ ] Temi: decide where the page is hosted for judges. The repo is private and nothing has been published.
+- [x] Host the page for judges: https://phoenix-liquidation-quality.pages.dev/ (Cloudflare Pages direct upload, 12 Dec, data 24 Nov to 4 Dec). Re-upload after a refresh.
+- [ ] Make the repo public before submitting.
 - [ ] Record the demo video from the shot list.
 - [ ] Paste the one line and the pitch into the Superteam Earn form.

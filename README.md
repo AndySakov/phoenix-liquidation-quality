@@ -4,7 +4,7 @@ For every liquidation on Phoenix perps, how much worse than a fair price the for
 
 Entry for the CoinGecko x Superteam Long Tail hackathon, Analytics, Data & Media track.
 
-**Open `site/index.html`** in a browser. It is one static file with the data inlined: no server, no network.
+**Live: https://phoenix-liquidation-quality.pages.dev/** (Cloudflare Pages). The same page is `site/index.html` in this repo: one static file with the data inlined, so it also opens straight from disk with no server and no network.
 
 ## The problem
 
