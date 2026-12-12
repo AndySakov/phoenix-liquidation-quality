@@ -1,12 +1,23 @@
 name: pages
 
-# Publishes the committed site/index.html to GitHub Pages on every push to main.
-# Needs the repo to be public (or a paid plan) and Settings > Pages > Source set to GitHub Actions.
+# Refreshes the data to now and publishes site/ to GitHub Pages: daily, on demand, and on every
+# push to main that changes the page or its inputs. Needs the repo to be public (or a paid plan)
+# and Settings > Pages > Source set to GitHub Actions.
+#
+# Secrets (both optional):
+#   COINGECKO_PRO_API_KEY  CoinGecko Pro API key; without it the keyless CoinGecko and
+#                          GeckoTerminal APIs are used.
+#   SOLANA_RPC_URL         Solana RPC endpoint; without it public mainnet RPC is used.
+#
+# The refreshed data is not committed back. Responses fetched beyond what main has committed are
+# kept between runs in the Actions cache, so each run fetches only what is new.
 
 on:
   push:
     branches: [main]
-    paths: [site/**]
+    paths: [site/**, data/**, crates/**, scripts/**, .github/workflows/pages.yml]
+  schedule:
+    - cron: "23 5 * * *"
   workflow_dispatch:
 
 permissions:
@@ -16,19 +27,66 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Restore responses fetched by earlier runs
+        uses: actions/cache/restore@v4
+        with:
+          path: .fetched
+          key: plq-fetched-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: plq-fetched-
+
+      # A committed file always wins over a cached one.
+      - name: Add them to the committed caches
+        id: merge
+        run: |
+          mkdir -p .fetched/data
+          rsync -a --ignore-existing .fetched/data/ data/
+          echo "restored $(find .fetched/data -type f | wc -l) files"
+
+      - name: Refresh to now
+        env:
+          COINGECKO_PRO_API_KEY: ${{ secrets.COINGECKO_PRO_API_KEY }}
+          RPC: ${{ secrets.SOLANA_RPC_URL }}
+          REFETCH_ONCHAIN: "0"
+        run: ./scripts/refresh.sh
+
+      # Kept even when the refresh fails part way, so the next run resumes where it stopped.
+      - name: Collect responses main has not committed
+        if: always() && steps.merge.outcome == 'success'
+        run: |
+          rm -rf .fetched && mkdir .fetched
+          git ls-files -z --others --exclude-standard data/tx data/cg \
+            | rsync -a --from0 --files-from=- ./ .fetched/
+          echo "keeping $(find .fetched -type f | wc -l) files"
+
+      - name: Save them for the next run
+        if: always() && steps.merge.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .fetched
+          key: plq-fetched-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
   deploy:
+    needs: refresh
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
       - id: deployment
         uses: actions/deploy-pages@v4

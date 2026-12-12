@@ -38,6 +38,21 @@ pub struct Page<'a> {
     pub overlay: Vec<Series>,
     pub drilldowns: Vec<Drilldown>,
     pub coingecko_source: &'static str,
+    /// Unix seconds up to which every liquidation is in the report.
+    pub data_through: i64,
+}
+
+/// When the keeper's signatures were listed, if recorded, else the last fill. A listing older
+/// than the last fill means the signature list and the report are from different runs.
+pub fn data_through(report: &Report, listed_at: Option<i64>) -> Result<i64> {
+    let last = report.summary.last_t;
+    match listed_at {
+        None => Ok(last),
+        Some(t) if t >= last => Ok(t),
+        Some(t) => Err(anyhow!(
+            "signatures listed at {t}, before the last fill at {last}: rerun the refresh"
+        )),
+    }
 }
 
 pub fn overlay(client: &mut Client, report: &Report) -> Result<Vec<Series>> {

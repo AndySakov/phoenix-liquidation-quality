@@ -29,11 +29,10 @@ pub struct SignatureInfo {
 }
 
 impl Rpc {
-    /// `RPC` env var, else the public mainnet endpoint.
+    /// `RPC` env var if set and not blank, else the public mainnet endpoint.
     pub fn from_env() -> Self {
-        let url = std::env::var("RPC").unwrap_or_else(|_| PUBLIC_RPC.to_string());
         Self {
-            url,
+            url: endpoint(std::env::var("RPC").ok()),
             http: reqwest::blocking::Client::new(),
         }
     }
@@ -81,6 +80,13 @@ impl Rpc {
     }
 }
 
+/// A blank value, such as an unset CI secret, means the public endpoint.
+fn endpoint(var: Option<String>) -> String {
+    var.map(|u| u.trim().to_string())
+        .filter(|u| !u.is_empty())
+        .unwrap_or_else(|| PUBLIC_RPC.to_string())
+}
+
 /// Raw `getTransaction` results stored as `<dir>/<sig>.json`. A cached transaction is never
 /// fetched again.
 pub struct TxCache {
@@ -119,5 +125,23 @@ fn read_tx(path: &Path) -> Result<Option<RawTx>> {
         )),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e).with_context(|| format!("read {}", path.display())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_blank_rpc_variable_means_public_mainnet() {
+        assert_eq!(endpoint(None), "https://api.mainnet-beta.solana.com");
+        assert_eq!(
+            endpoint(Some(" ".into())),
+            "https://api.mainnet-beta.solana.com"
+        );
+        assert_eq!(
+            endpoint(Some("https://rpc.example/x ".into())),
+            "https://rpc.example/x"
+        );
     }
 }

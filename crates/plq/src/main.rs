@@ -85,6 +85,10 @@ enum Cmd {
         feature: Vec<String>,
         #[arg(long, default_value = "site/index.html")]
         out: PathBuf,
+        /// When the keeper's signatures were listed (unix seconds), shown as "Data through".
+        /// Defaults to the last fill.
+        #[arg(long)]
+        through: Option<i64>,
         /// Fail on a cache miss instead of fetching.
         #[arg(long)]
         offline: bool,
@@ -236,6 +240,7 @@ fn main() -> Result<()> {
             cache,
             feature,
             out,
+            through,
             offline,
             refetch_onchain,
         } => {
@@ -254,6 +259,7 @@ fn main() -> Result<()> {
                 overlay: site::overlay(&mut client, &r)?,
                 drilldowns,
                 coingecko_source: client.access().label(),
+                data_through: site::data_through(&r, through)?,
             };
             if let Some(dir) = out.parent() {
                 fs::create_dir_all(dir)?;

@@ -16,11 +16,13 @@ refetch=
 feature=4fSCnqEgifEnmJy53deGxSrAqWHtBjZvSU1KDmQodLzeghsJGYw2SNJkdaUB14qWD4fQdFxCGrfEBGZY6fY1pPPu
 
 cargo build --release --quiet
-plq=target/release/plq
+plq=${CARGO_TARGET_DIR:-target}/release/plq
+through=()
+[[ -f data/keeper_sigs_listed_at.txt ]] && through=(--through "$(< data/keeper_sigs_listed_at.txt)")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 $plq liqs data/keeper_sigs.txt $offline > "$tmp/liqs.jsonl" 2> "$tmp/liqs.err" || { cat "$tmp/liqs.err" >&2; exit 1; }
 $plq refs "$tmp/liqs.jsonl" $offline $refetch --markets-out data/markets.json > "$tmp/fills.jsonl"
 $plq report "$tmp/fills.jsonl" --markets data/markets.json --out data/report.json
-$plq site --report data/report.json --feature "$feature" $offline $refetch --out site/index.html
+$plq site --report data/report.json --feature "$feature" ${through[@]+"${through[@]}"} $offline $refetch --out site/index.html

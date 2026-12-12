@@ -8,7 +8,7 @@ use plq::{
     reference::attach,
     report::{self, Report},
     rpc::TxCache,
-    site::{Page, drilldown, overlay, render},
+    site::{Page, data_through, drilldown, overlay, render},
 };
 
 const ANSEM: &str =
@@ -87,6 +87,7 @@ fn page_inlines_the_data_and_cannot_be_broken_out_of() {
         overlay: vec![],
         drilldowns: vec![],
         coingecko_source: "test",
+        data_through: 1795600000,
     })
     .unwrap();
     assert!(!html.contains("__PLQ_DATA__"));
@@ -102,4 +103,17 @@ fn page_inlines_the_data_and_cannot_be_broken_out_of() {
         "</script><script>alert(1)</script>"
     );
     assert_eq!(v["report"]["summary"]["n"], 1);
+    assert_eq!(v["data_through"], 1795600000);
+}
+
+#[test]
+fn data_through_is_the_listing_time_else_the_last_fill() {
+    let r = report_for(&[ANSEM]);
+    assert_eq!(r.summary.last_t, 1795511081);
+    assert_eq!(data_through(&r, None).unwrap(), 1795511081);
+    assert_eq!(data_through(&r, Some(1795600000)).unwrap(), 1795600000);
+    assert_eq!(
+        data_through(&r, Some(1795511080)).unwrap_err().to_string(),
+        "signatures listed at 1795511080, before the last fill at 1795511081: rerun the refresh"
+    );
 }
