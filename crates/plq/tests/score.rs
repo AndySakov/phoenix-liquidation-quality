@@ -225,7 +225,7 @@ fn full_keeper_window_totals() {
             all.better_than_mark,
             rep.summary.markets,
         ),
-        (1782, 3.2, 24.8, 1447.1, 5317.37, 5585063.0, 358, 69)
+        (3360, 4.0, 34.9, 1447.1, 13205.41, 10640788.0, 715, 90)
     );
     let band = all.band.as_ref().unwrap();
     assert_eq!(
@@ -237,7 +237,7 @@ fn full_keeper_window_totals() {
             band.outside_adj,
             r(band.beyond_adj_usd, 2),
         ),
-        (404, 120, 304.47, 168, 118, 338.38)
+        (834, 251, 866.43, 454, 242, 921.79)
     );
     let worst_day = rep
         .days
@@ -251,6 +251,6 @@ fn full_keeper_window_totals() {
             r(worst_day.notional_usd, 0),
             r(worst_day.loss_usd, 2)
         ),
-        (1796256000, 569, 2789826.0, 2603.30)
+        (1796342400, 838, 3564092.0, 6231.60)
     );
 }

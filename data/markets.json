@@ -1,10 +1,28 @@
 [
   {
+    "symbol": "AAVE",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "aave"
+    },
+    "tokens_per_unit": 1
+  },
+  {
     "symbol": "ADA",
     "tier": "B",
     "reference": {
       "kind": "coin_hourly",
       "coin_id": "cardano"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "AERO",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "aero"
     },
     "tokens_per_unit": 1
   },
@@ -72,7 +90,7 @@
       "kind": "solana_pool",
       "coin_id": "backpack",
       "mint": "BPxxfRCXkUVhig4HS1Lh7kZqV6SPJhzfEk4x6fVBjPCy",
-      "pool": "6qz7THwQvcjF3HyDGLuKaLBUk6EyJKeZXZMWLAeiwfjd",
+      "pool": "7o3bfXjeDL6Wzuwk1VR8nvEwSJTA2hHJhBgUA95nFDDa",
       "token": "base"
     },
     "tokens_per_unit": 1
@@ -92,6 +110,15 @@
     "reference": {
       "kind": "rwa",
       "rwa_id": "cerebras-systems"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "CHIP",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "chip-2"
     },
     "tokens_per_unit": 1
   },
@@ -186,6 +213,15 @@
     "tokens_per_unit": 1
   },
   {
+    "symbol": "ENA",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "ethena"
+    },
+    "tokens_per_unit": 1
+  },
+  {
     "symbol": "ETH",
     "tier": "B",
     "reference": {
@@ -211,6 +247,15 @@
       "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
       "pool": "Bzc9NZfMqkXR6fz1DBph7BDf9BroyEf6pnzESP7v5iiw",
       "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "FET",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "fetch-ai"
     },
     "tokens_per_unit": 1
   },
@@ -277,8 +322,35 @@
       "kind": "solana_pool",
       "coin_id": "jupiter-exchange-solana",
       "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-      "pool": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+      "pool": "C1MgLojNLWBKADvu9BHdtgzz1oZX4dZ5zGdGcgvvW8Wz",
       "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "LINK",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "chainlink"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "LIT",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "lighter"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "LTC",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "litecoin"
     },
     "tokens_per_unit": 1
   },
@@ -304,6 +376,15 @@
     "tokens_per_unit": 1
   },
   {
+    "symbol": "META",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "meta-platforms"
+    },
+    "tokens_per_unit": 1
+  },
+  {
     "symbol": "METADAO",
     "tier": "A",
     "reference": {
@@ -321,6 +402,15 @@
     "reference": {
       "kind": "coin_hourly",
       "coin_id": "monad"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "MORPHO",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "morpho"
     },
     "tokens_per_unit": 1
   },
@@ -397,6 +487,45 @@
     "tokens_per_unit": 1
   },
   {
+    "symbol": "ONDO",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "ondo-finance"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "OPEN",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "opendoor-technologies"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "ORCA",
+    "tier": "A",
+    "reference": {
+      "kind": "solana_pool",
+      "coin_id": "orca",
+      "mint": "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE",
+      "pool": "Hxw77h9fEx598afiiZunwHaX3vYu9UskDk9EpPNZp1mG",
+      "token": "base"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "PANW",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "palo-alto-networks"
+    },
+    "tokens_per_unit": 1
+  },
+  {
     "symbol": "PEARL",
     "tier": "B",
     "reference": {
@@ -421,7 +550,7 @@
       "kind": "solana_pool",
       "coin_id": "pump-fun",
       "mint": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
-      "pool": "2uF4Xh61rDwxnG9woyxsVQP7zuA6kLFpb3NvnRQeoiSd",
+      "pool": "HyKbc1vUxNL9xJC2Q44qdGiuKC1Ey95KNdokfHivrFnZ",
       "token": "base"
     },
     "tokens_per_unit": 1
@@ -432,6 +561,15 @@
     "reference": {
       "kind": "rwa",
       "rwa_id": "invesco-qqq-etf"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "RENDER",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "render-token"
     },
     "tokens_per_unit": 1
   },
@@ -553,6 +691,15 @@
     "tokens_per_unit": 1
   },
   {
+    "symbol": "TAO",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "bittensor"
+    },
+    "tokens_per_unit": 1
+  },
+  {
     "symbol": "TRX",
     "tier": "B",
     "reference": {
@@ -571,10 +718,28 @@
     "tokens_per_unit": 1
   },
   {
+    "symbol": "UNI",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "uniswap"
+    },
+    "tokens_per_unit": 1
+  },
+  {
     "symbol": "USDJPY",
     "tier": "D",
     "reference": {
       "kind": "unmapped"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "VIRTUAL",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "virtual-protocol"
     },
     "tokens_per_unit": 1
   },
@@ -593,6 +758,33 @@
     "reference": {
       "kind": "coin_hourly",
       "coin_id": "worldcoin-wld"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "WTIOIL",
+    "tier": "C",
+    "reference": {
+      "kind": "rwa",
+      "rwa_id": "crude-oil-wti-futures"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "XLM",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "stellar"
+    },
+    "tokens_per_unit": 1
+  },
+  {
+    "symbol": "XPL",
+    "tier": "B",
+    "reference": {
+      "kind": "coin_hourly",
+      "coin_id": "plasma"
     },
     "tokens_per_unit": 1
   },
