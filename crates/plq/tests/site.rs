@@ -117,3 +117,23 @@ fn data_through_is_the_listing_time_else_the_last_fill() {
         "signatures listed at 1795511080, before the last fill at 1795511081: rerun the refresh"
     );
 }
+
+#[test]
+fn page_carries_each_fills_trader_and_the_lookup_keeps_the_attribution() {
+    let r = report_for(&[ANSEM]);
+    let html = render(&Page {
+        report: &r,
+        overlay: vec![],
+        drilldowns: vec![],
+        coingecko_source: "test",
+        data_through: 1795600000,
+    })
+    .unwrap();
+    assert!(html.contains(r#""liquidated_trader":"8VSZQ8VWZDvWftqH5breZiSq99mmU3h3ofMcKjhXh3SH""#));
+    let card = &html[html
+        .find(r#"<section class="card" id="lookup-card">"#)
+        .unwrap()..];
+    let card = &card[..card.find("</section>").unwrap()];
+    assert!(card.contains(r#"<input id="lookup-input""#));
+    assert!(card.contains(">Data by CoinGecko API</a>"));
+}

@@ -419,7 +419,7 @@ fn full_keeper_window_resolves_offline_from_the_committed_cache() {
         .flat_map(|s| liquidations(s, &cache.get(s).unwrap().unwrap()).unwrap())
         .collect();
     let (markets, fills) = attach(&mut offline(), liqs).unwrap();
-    assert_eq!(markets.len(), 69);
+    assert_eq!(markets.len(), 90);
     let mut by_tier: BTreeMap<(Tier, bool), usize> = BTreeMap::new();
     for f in &fills {
         let has_data = match &f.reference {
@@ -433,10 +433,10 @@ fn full_keeper_window_resolves_offline_from_the_committed_cache() {
         by_tier,
         BTreeMap::from([
             ((Tier::A, false), 6),
-            ((Tier::A, true), 404),
-            ((Tier::B, true), 1039),
-            ((Tier::C, false), 316),
-            ((Tier::D, false), 17),
+            ((Tier::A, true), 834),
+            ((Tier::B, true), 2049),
+            ((Tier::C, false), 441),
+            ((Tier::D, false), 30),
         ])
     );
     assert_eq!(fills.iter().filter(|f| f.ref_off_mark).count(), 0);

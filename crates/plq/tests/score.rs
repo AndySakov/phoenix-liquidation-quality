@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
-use std::{fs, path::PathBuf};
+use std::{collections::BTreeMap, fs, path::PathBuf};
 
 use plq::{
     coingecko::{Access, Client},
@@ -52,6 +52,10 @@ fn ansem_crash_fill_was_inside_the_pool_minute_while_mark_lagged() {
     assert_eq!(r(s.loss_usd, 2), 101.48);
     assert_eq!(s.phoenix_spot_px.map(|p| r(p, 5)), Some(0.02688));
     assert_eq!(s.limit_px.map(|p| r(p, 5)), Some(0.02132));
+    assert_eq!(
+        s.liquidated_trader,
+        "8VSZQ8VWZDvWftqH5breZiSq99mmU3h3ofMcKjhXh3SH"
+    );
     let b = s.band.unwrap();
     assert_eq!(r(b.low, 5), 0.02143);
     assert_eq!(r(b.high, 5), 0.02281);
@@ -225,7 +229,7 @@ fn full_keeper_window_totals() {
             all.better_than_mark,
             rep.summary.markets,
         ),
-        (1782, 3.2, 24.8, 1447.1, 5317.37, 5585063.0, 358, 69)
+        (3360, 4.0, 34.9, 1447.1, 13205.41, 10640788.0, 715, 90)
     );
     let band = all.band.as_ref().unwrap();
     assert_eq!(
@@ -237,7 +241,7 @@ fn full_keeper_window_totals() {
             band.outside_adj,
             r(band.beyond_adj_usd, 2),
         ),
-        (404, 120, 304.47, 168, 118, 338.38)
+        (834, 251, 866.43, 454, 242, 921.79)
     );
     let worst_day = rep
         .days
@@ -251,6 +255,15 @@ fn full_keeper_window_totals() {
             r(worst_day.notional_usd, 0),
             r(worst_day.loss_usd, 2)
         ),
-        (1796256000, 569, 2789826.0, 2603.30)
+        (1796342400, 838, 3564092.0, 6231.60)
+    );
+    let mut per_trader: BTreeMap<&str, usize> = BTreeMap::new();
+    for f in &rep.fills {
+        *per_trader.entry(&f.liquidated_trader).or_default() += 1;
+    }
+    let most = per_trader.iter().max_by_key(|(_, n)| **n).unwrap();
+    assert_eq!(
+        (per_trader.len(), most),
+        (1710, (&"ERMhMhhxN327dGnXyHjriJxtigx3n6oL6Z5tjDfus2iD", &45))
     );
 }
