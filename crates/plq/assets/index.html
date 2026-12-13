@@ -18,7 +18,8 @@
   --s2: #f47230;
   --s3: #00b894;
   --link: #1b64be;
-  --critical: #dc3c3d;
+  --on-link: #ffffff;
+  --critical: #c42b2c;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -34,7 +35,8 @@
     --s2: #e76624;
     --s3: #00a888;
     --link: #6aabf1;
-    --critical: #dc3c3d;
+    --on-link: #0b0b0b;
+    --critical: #f06a6a;
   }
 }
 * { box-sizing: border-box; }
@@ -78,6 +80,14 @@ th[aria-sort] { color: var(--ink); }
 #tip b { font-weight: 600; }
 .method li { margin-bottom: 6px; }
 code { font-size: 13px; }
+#lookup-form { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 6px; }
+#lookup-input { flex: 1 1 360px; min-width: 0; font: 14px ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 8px 10px; border: 1px solid var(--axis); border-radius: 8px; background: var(--page); color: var(--ink); }
+#lookup-form button { font: inherit; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--link); color: var(--on-link); cursor: pointer; }
+#lookup-out .callout { margin-top: 12px; }
+.empty { margin-top: 12px; padding: 14px 16px; border: 1px dashed var(--axis); border-radius: 8px; color: var(--ink-2); }
+.bad { color: var(--critical); }
+#lookup-out code { word-break: break-all; }
 footer { margin-top: 32px; color: var(--ink-2); font-size: 13px; }
 </style>
 </head>
@@ -90,6 +100,18 @@ footer { margin-top: 32px; color: var(--ink-2); font-size: 13px; }
   </header>
 
   <section class="tiles" id="tiles" aria-label="Headline numbers"></section>
+
+  <section class="card" id="lookup-card">
+    <h2>Look up a trader</h2>
+    <p class="sub">Paste a Phoenix trader account to see every liquidation of it in this window: each fill against Phoenix mark, and against CoinGecko spot where a Solana pool covers the market. This is the trader account named in Phoenix's liquidation event, not the owner wallet.</p>
+    <form id="lookup-form" role="search">
+      <input id="lookup-input" name="trader" placeholder="Phoenix trader account" autocomplete="off" spellcheck="false" aria-label="Phoenix trader account">
+      <button type="submit">Look up</button>
+    </form>
+    <p class="sub" id="lookup-try"></p>
+    <div id="lookup-out" aria-live="polite"></div>
+    <p class="attr"><a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a></p>
+  </section>
 
   <section class="card" id="drill-card">
     <h2 id="drill-title"></h2>
@@ -176,6 +198,8 @@ footer { margin-top: 32px; color: var(--ink-2); font-size: 13px; }
 "use strict";
 const D = JSON.parse(document.getElementById("data").textContent);
 const R = D.report;
+const byTrader = new Map();
+for (const f of R.fills) { if (!byTrader.has(f.liquidated_trader)) byTrader.set(f.liquidated_trader, []); byTrader.get(f.liquidated_trader).push(f); }
 const S = R.summary;
 const NS = "http://www.w3.org/2000/svg";
 
@@ -188,6 +212,8 @@ const px = x => { const a = Math.abs(x); const d = a >= 1000 ? 1 : a >= 1 ? 3 : 
 const date = t => new Date(t * 1000).toISOString().slice(0, 10);
 const when = t => new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const B58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const traderLink = a => `<a href="#trader=${esc(encodeURIComponent(a))}"><code>${esc(a.slice(0, 6))}…</code></a>`;
 const tx = sig => `<a href="https://solscan.io/tx/${esc(encodeURIComponent(sig))}" target="_blank" rel="noopener">${esc(sig.slice(0, 8))}…</a>`;
 
 function el(name, attrs = {}, parent) {
@@ -404,10 +430,10 @@ const cgLink = sym => { const r = refOf[sym] || {};
   return r.coin_id ? `<a href="https://www.coingecko.com/en/coins/${esc(r.coin_id)}" target="_blank" rel="noopener">${esc(sym)}</a>` : esc(sym); };
 const worstRows = R.fills.slice().sort((a, b) => b.bps - a.bps).slice(0, 20);
 document.getElementById("worst").innerHTML =
-  "<thead><tr><th class='l'>Time</th><th class='l'>Market</th><th class='l'>Side</th><th>Notional</th><th>vs mark, bps</th><th>Fill</th><th>Mark</th><th>Worse than mark</th><th>Beyond band, bps</th><th class='l'>Tx</th></tr></thead><tbody>" +
+  "<thead><tr><th class='l'>Time</th><th class='l'>Market</th><th class='l'>Side</th><th>Notional</th><th>vs mark, bps</th><th>Fill</th><th>Mark</th><th>Worse than mark</th><th>Beyond band, bps</th><th class='l'>Trader</th><th class='l'>Tx</th></tr></thead><tbody>" +
   worstRows.map(f => `<tr><td class="l">${when(f.t)}</td><td class="l">${cgLink(f.symbol)} <span class="sub">${esc(f.tier)}</span></td><td class="l">${esc(f.side)}</td>` +
     `<td>${usd(f.notional_usd)}</td><td>${bps(f.bps)}</td><td>${px(f.fill_px)}</td><td>${px(f.mark_px)}</td><td>${usd(f.loss_usd, 2)}</td>` +
-    `<td>${f.band ? bps(f.band.beyond_adj_bps) : "–"}</td><td class="l">${tx(f.sig)}</td></tr>`).join("") + "</tbody>";
+    `<td>${f.band ? bps(f.band.beyond_adj_bps) : "–"}</td><td class="l">${traderLink(f.liquidated_trader)}</td><td class="l">${tx(f.sig)}</td></tr>`).join("") + "</tbody>";
 
 // ---- markets table
 const m = R.markets.map(x => ({ ...x, b: x.band }));
@@ -424,6 +450,64 @@ table(document.getElementById("markets"), [
   { key: "beyond", name: "Beyond band", cell: r => r.b ? usd(r.b.beyond_adj_usd, 2) : "–", sort: r => r.b ? r.b.beyond_adj_usd : -1 },
   { key: "width", name: "Median 1m range, bps", cell: r => r.b ? bps(r.b.median_width_bps) : "–", sort: r => r.b ? r.b.median_width_bps : -1 },
 ], m, "loss");
+
+// ---- trader lookup
+function verdict(f) {
+  if (f.band) return f.band.beyond_adj_bps > 0
+    ? `<span class="bad">Beyond the minute range by ${bps(f.band.beyond_adj_bps)} bps (${usd(f.band.beyond_adj_bps / 1e4 * f.notional_usd, 2)})</span>`
+    : "Inside the minute range";
+  return { A: "No pool trades that minute", B: f.hourly_px ? `Hourly ${px(f.hourly_px)}, context only` : "Hourly, context only",
+    C: "Phoenix oracle only", D: "No CoinGecko reference" }[f.tier];
+}
+const vsMark = (x, dp) => x >= 0 ? `${usd(x, dp)} worse` : `${usd(-x, dp)} better`;
+function lookup(acct) {
+  const out = document.getElementById("lookup-out");
+  document.getElementById("lookup-input").value = acct;
+  if (!acct) { out.innerHTML = ""; return; }
+  if (!B58.test(acct)) {
+    out.innerHTML = `<p class="empty bad">Not a Solana address: a trader account is 32 to 44 base58 characters.</p>`;
+    return;
+  }
+  const fs = byTrader.get(acct) || [];
+  const link = `<a href="#trader=${esc(encodeURIComponent(acct))}">link to this view</a>`;
+  if (!fs.length) {
+    out.innerHTML = `<p class="empty">No liquidations of <code>${esc(acct)}</code> between ${date(S.first_t)} and ${date(S.last_t)}. ` +
+      `Only the keeper ${esc(S.liquidators.join(", "))} is covered, and the lookup takes a trader account, not an owner wallet. (${link})</p>`;
+    return;
+  }
+  const n = fs.length, notional = fs.reduce((a, f) => a + f.notional_usd, 0), loss = fs.reduce((a, f) => a + f.loss_usd, 0);
+  const w = fs.reduce((a, f) => f.bps > a.bps ? f : a);
+  out.innerHTML = `<p class="callout" id="lookup-summary">${num(n)} liquidation fill${n > 1 ? "s" : ""}, ${usd(notional)} notional, ` +
+    `${vsMark(loss, 2)} than mark in total. Worst fill ${bps(w.bps)} bps vs mark (${esc(w.symbol)}, ${when(w.t)}).</p>` +
+    `<p class="sub"><code>${esc(acct)}</code> · ${link}. CoinGecko reference: tier A fills against the Solana pool's 1-minute range, basis-adjusted.</p>` +
+    `<div class="scroll"><table id="lookup-table"></table></div>`;
+  table(document.getElementById("lookup-table"), [
+    { key: "t", name: "Time", l: true, cell: f => when(f.t), sort: f => f.t },
+    { key: "sym", name: "Market", l: true, cell: f => `${cgLink(f.symbol)} <span class="sub">${esc(f.tier)}</span>`, sort: f => f.symbol },
+    { key: "side", name: "Side", l: true, cell: f => esc(f.side), sort: f => f.side },
+    { key: "size", name: "Size", cell: f => f.base_units.toLocaleString("en-US", { maximumSignificantDigits: 6 }), sort: f => f.base_units },
+    { key: "notional", name: "Notional", cell: f => usd(f.notional_usd), sort: f => f.notional_usd },
+    { key: "fill", name: "Fill", cell: f => px(f.fill_px), sort: f => f.fill_px },
+    { key: "mark", name: "Mark", cell: f => px(f.mark_px), sort: f => f.mark_px },
+    { key: "bps", name: "vs mark, bps", cell: f => bps(f.bps), sort: f => f.bps },
+    { key: "usd", name: "vs mark, USD", cell: f => vsMark(f.loss_usd, 2), sort: f => f.loss_usd },
+    { key: "ref", name: "CoinGecko reference", l: true, cell: verdict, sort: f => f.band ? f.band.beyond_adj_bps : -1 },
+    { key: "tx", name: "Tx", l: true, cell: f => tx(f.sig), sort: f => f.sig },
+  ], fs, "t");
+}
+const fromUrl = () => (new URLSearchParams(location.hash.slice(1)).get("trader") ||
+  new URLSearchParams(location.search).get("trader") || "").trim();
+const showFromUrl = () => { const a = fromUrl(); lookup(a); if (a) document.getElementById("lookup-card").scrollIntoView(); };
+document.getElementById("lookup-form").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const a = document.getElementById("lookup-input").value.trim();
+  if (a === fromUrl()) lookup(a); else location.hash = a ? "trader=" + encodeURIComponent(a) : "";
+});
+addEventListener("hashchange", showFromUrl);
+const most = [...byTrader].sort((a, b) => b[1].length - a[1].length).slice(0, 3);
+document.getElementById("lookup-try").innerHTML = "Try " + most.map(([a, fs]) =>
+  `${traderLink(a)} (${fs.length} fills)`).join(", ") + ", the most liquidated accounts in the window.";
+showFromUrl();
 
 document.getElementById("sources").textContent =
   `Liquidator wallet${S.liquidators.length > 1 ? "s" : ""}: ${S.liquidators.join(", ")}. CoinGecko data via the ${D.coingecko_source}.`;

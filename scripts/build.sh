@@ -16,7 +16,7 @@ refetch=
 feature=4fSCnqEgifEnmJy53deGxSrAqWHtBjZvSU1KDmQodLzeghsJGYw2SNJkdaUB14qWD4fQdFxCGrfEBGZY6fY1pPPu
 
 cargo build --release --quiet
-plq=target/release/plq
+plq=${CARGO_TARGET_DIR:-target}/release/plq
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
