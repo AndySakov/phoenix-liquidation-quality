@@ -60,12 +60,11 @@ CoinGecko requests are retried after a connection error (such as a reset), a 429
 
 ## Live page
 
-`.github/workflows/pages.yml` runs `./scripts/refresh.sh` and publishes `site/` to GitHub Pages: daily at 05:23 UTC, on demand (Actions > pages > Run workflow) and on every push to `main` that changes the page or its inputs.
+`.github/workflows/pages.yml` runs `./scripts/refresh.sh` and publishes `site/` to the Cloudflare Pages project `phoenix-liquidation-quality` (https://phoenix-liquidation-quality.pages.dev/) with `wrangler pages deploy`: daily at 05:23 UTC, on demand (Actions > pages > Run workflow) and on every push to `main` that changes the page or its inputs.
 
-- **Secrets** (Settings > Secrets and variables > Actions), both optional: `COINGECKO_PRO_API_KEY`, a CoinGecko Pro API key; without it the job uses the keyless CoinGecko and GeckoTerminal APIs. `SOLANA_RPC_URL`, an RPC endpoint; without it, public mainnet RPC.
+- **Secrets** (Settings > Secrets and variables > Actions): `CLOUDFLARE_API_TOKEN`, required, an API token with Account > Cloudflare Pages > Edit on account `3f8540b24565fec6cd2a9ec3a15b609b`; without it the refresh runs but nothing is deployed. `COINGECKO_PRO_API_KEY`, a CoinGecko Pro API key; without it the job uses the keyless CoinGecko and GeckoTerminal APIs. `SOLANA_RPC_URL`, optional, an RPC endpoint; without it, public mainnet RPC.
 - **Nothing is committed back.** The deployed page runs ahead of the committed data, so its figures move past the ones above, which are the committed snapshot. Responses fetched beyond what `main` has committed are kept in the Actions cache, so each run fetches only what is new; a committed file always wins over a cached one.
 - **A failed refresh deploys nothing.** The previous page stays up, and whatever the run fetched before failing is cached for the next run.
-- **Pages must be enabled**: a public repo (or a paid plan) and Settings > Pages > Source set to GitHub Actions.
 
 Requires a stable Rust toolchain (the crate declares 1.89 as its minimum; built and tested on 1.98).
 
