@@ -245,7 +245,7 @@ fn main() -> Result<()> {
             threshold_bps,
             consecutive,
         } => {
-            if !(threshold_bps > 0.0) || consecutive == 0 || interval == 0 {
+            if threshold_bps.is_nan() || threshold_bps <= 0.0 || consecutive == 0 || interval == 0 {
                 bail!("--threshold-bps, --consecutive and --interval must be positive");
             }
             monitor::run(monitor::Config {
