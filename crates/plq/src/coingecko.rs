@@ -19,16 +19,16 @@ use std::{
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, de::DeserializeOwned};
 
-const CG_BASE: &str = "https://api.coingecko.com/api/v3";
-const GT_BASE: &str = "https://api.geckoterminal.com/api/v2";
-const PRO_BASE: &str = "https://pro-api.coingecko.com/api/v3";
-const KEY_HEADER: &str = "x-cg-demo-api-key";
-const PRO_KEY_HEADER: &str = "x-cg-pro-api-key";
+pub const CG_BASE: &str = "https://api.coingecko.com/api/v3";
+pub const GT_BASE: &str = "https://api.geckoterminal.com/api/v2";
+pub const PRO_BASE: &str = "https://pro-api.coingecko.com/api/v3";
+pub const KEY_HEADER: &str = "x-cg-demo-api-key";
+pub const PRO_KEY_HEADER: &str = "x-cg-pro-api-key";
 pub const KEY_ENV: &str = "COINGECKO_API_KEY";
 pub const PRO_KEY_ENV: &str = "COINGECKO_PRO_API_KEY";
 
 #[derive(Clone)]
-pub struct ApiKey(String);
+pub struct ApiKey(pub(crate) String);
 
 impl fmt::Debug for ApiKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

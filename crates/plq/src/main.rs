@@ -12,6 +12,7 @@ use clap::{Parser, Subcommand};
 use plq::{
     coingecko::{self, Access},
     decode::{self, Liquidation},
+    monitor::{self, divergence::FlagRule},
     reference::{self, Fill, MarketEntry},
     report::{self, Report},
     rpc::{Rpc, TxCache},
@@ -91,6 +92,25 @@ enum Cmd {
         /// Fetch token pools and pool candles again, replacing cached ones.
         #[arg(long)]
         refetch_onchain: bool,
+    },
+    /// Watch every Phoenix market's mark against CoinGecko and serve it over HTTP.
+    Monitor {
+        #[arg(long, env = "PLQ_LISTEN", default_value = "127.0.0.1:8080")]
+        listen: std::net::SocketAddr,
+        /// SQLite file for 24 h of reads and the flag events.
+        #[arg(long, env = "PLQ_DB", default_value = "monitor.sqlite")]
+        db: PathBuf,
+        #[arg(long, env = "PLQ_MARKETS", default_value = "data/markets.json")]
+        markets: PathBuf,
+        /// Seconds between reads.
+        #[arg(long, env = "PLQ_INTERVAL", default_value_t = 30)]
+        interval: u64,
+        /// Divergence from the reference, either way, that counts toward a flag.
+        #[arg(long, env = "PLQ_THRESHOLD_BPS", default_value_t = FlagRule::default().threshold_bps)]
+        threshold_bps: f64,
+        /// Reads in a row past the threshold to start a flag, and under it to end one.
+        #[arg(long, env = "PLQ_CONSECUTIVE", default_value_t = FlagRule::default().consecutive)]
+        consecutive: u32,
     },
     /// Score fills against mark and reference; write the report and print the tables.
     Report {
@@ -216,6 +236,28 @@ fn main() -> Result<()> {
                 writeln!(out)?;
             }
             out.flush()?;
+        }
+        Cmd::Monitor {
+            listen,
+            db,
+            markets,
+            interval,
+            threshold_bps,
+            consecutive,
+        } => {
+            if !(threshold_bps > 0.0) || consecutive == 0 || interval == 0 {
+                bail!("--threshold-bps, --consecutive and --interval must be positive");
+            }
+            monitor::run(monitor::Config {
+                listen,
+                db,
+                markets,
+                interval: Duration::from_secs(interval),
+                rule: FlagRule {
+                    threshold_bps,
+                    consecutive,
+                },
+            })?;
         }
         Cmd::Report {
             fills,

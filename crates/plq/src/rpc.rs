@@ -69,6 +69,14 @@ impl Rpc {
         serde_json::from_value(v).context("getSignaturesForAddress result")
     }
 
+    /// `getAccountInfo` with the given data `encoding`, at confirmed commitment.
+    pub fn account_info(&self, address: &str, encoding: &str) -> Result<Value> {
+        self.call(
+            "getAccountInfo",
+            json!([address, {"encoding": encoding, "commitment": "confirmed"}]),
+        )
+    }
+
     pub fn transaction_json(&self, sig: &str) -> Result<Value> {
         let v = self.call(
             "getTransaction",
