@@ -311,31 +311,112 @@ impl Client {
     fn fetch(&mut self, ep: &Endpoint) -> Result<Vec<u8>> {
         let url = ep.url(&self.access);
         let host = ep.host(&self.access);
-        for attempt in 1..=5u64 {
+        let key = match &self.access {
+            Access::Pro(ApiKey(k)) => Some((PRO_KEY_HEADER, k.clone())),
+            Access::Demo(ApiKey(k)) => Some((KEY_HEADER, k.clone())),
+            Access::Keyless => None,
+        };
+        let http = self.http.clone();
+        let body = get_with_retries(&BACKOFF, |n| {
             self.pace(host);
-            let mut req = self
-                .http
+            let mut req = http
                 .get(&url)
                 .header("accept", "application/json")
                 .header("user-agent", "plq");
-            match &self.access {
-                Access::Pro(ApiKey(k)) => req = req.header(PRO_KEY_HEADER, k),
-                Access::Demo(ApiKey(k)) => req = req.header(KEY_HEADER, k),
-                Access::Keyless => {}
+            if let Some((name, k)) = &key {
+                req = req.header(*name, k);
             }
-            let resp = req.send().with_context(|| format!("GET {url}"))?;
-            match resp.status().as_u16() {
-                200 => return Ok(resp.bytes()?.to_vec()),
-                404 => return Ok(b"null".to_vec()),
-                429 => {
-                    eprintln!("429 from {host}, backing off (attempt {attempt})");
-                    sleep(Duration::from_secs(20 * attempt));
-                }
-                s => bail!("GET {url}: HTTP {s}"),
+            let outcome = attempt(req);
+            if let Some(why) = outcome.retry_reason() {
+                eprintln!("GET {url}: {why} (attempt {n} of {})", BACKOFF.attempts);
             }
-        }
-        bail!("GET {url}: rate limited 5 times")
+            outcome
+        })
+        .with_context(|| format!("GET {url}"))?;
+        Ok(body.unwrap_or_else(|| b"null".to_vec()))
     }
+}
+
+/// How often and how long to wait between attempts at one request.
+struct Backoff {
+    attempts: u64,
+    /// After a connection error or 5xx: doubles on each attempt.
+    transient: Duration,
+    /// After a 429: grows linearly, since rate limits reset per minute.
+    rate_limited: Duration,
+}
+
+const BACKOFF: Backoff = Backoff {
+    attempts: 6,
+    transient: Duration::from_secs(2),
+    rate_limited: Duration::from_secs(20),
+};
+
+/// What one HTTP attempt came back with.
+enum Outcome {
+    Body(Vec<u8>),
+    NotFound,
+    /// Connection reset, timeout or a body cut off mid-read: worth another try.
+    Transport(String),
+    Status(u16),
+}
+
+impl Outcome {
+    fn retry_reason(&self) -> Option<String> {
+        match self {
+            Outcome::Transport(e) => Some(e.clone()),
+            Outcome::Status(s) if *s == 429 || *s >= 500 => Some(format!("HTTP {s}")),
+            _ => None,
+        }
+    }
+}
+
+fn attempt(req: reqwest::blocking::RequestBuilder) -> Outcome {
+    let resp = match req.send() {
+        Ok(r) => r,
+        Err(e) => return Outcome::Transport(e.without_url().to_string()),
+    };
+    match resp.status().as_u16() {
+        200 => match resp.bytes() {
+            Ok(b) => Outcome::Body(b.to_vec()),
+            Err(e) => Outcome::Transport(e.without_url().to_string()),
+        },
+        404 => Outcome::NotFound,
+        s => Outcome::Status(s),
+    }
+}
+
+/// Run `try_once` (given the attempt number, from 1) until it returns a body or a 404 (`None`),
+/// waiting between attempts after a connection error, a 429 or a 5xx. Any other status fails at
+/// once: a bad key or a bad request does not get better by asking again.
+fn get_with_retries(
+    backoff: &Backoff,
+    mut try_once: impl FnMut(u64) -> Outcome,
+) -> Result<Option<Vec<u8>>> {
+    let mut last = String::new();
+    for n in 1..=backoff.attempts {
+        let wait = match try_once(n) {
+            Outcome::Body(b) => return Ok(Some(b)),
+            Outcome::NotFound => return Ok(None),
+            Outcome::Status(429) => {
+                last = "HTTP 429".into();
+                backoff.rate_limited * n as u32
+            }
+            Outcome::Status(s) if s >= 500 => {
+                last = format!("HTTP {s}");
+                backoff.transient * 2u32.pow(n as u32 - 1)
+            }
+            Outcome::Status(s) => bail!("HTTP {s}"),
+            Outcome::Transport(e) => {
+                last = e;
+                backoff.transient * 2u32.pow(n as u32 - 1)
+            }
+        };
+        if n < backoff.attempts {
+            sleep(wait);
+        }
+    }
+    bail!("gave up after {} attempts: {last}", backoff.attempts)
 }
 
 #[derive(Debug, Deserialize)]
@@ -440,4 +521,121 @@ pub struct OhlcvAttributes {
 pub struct MarketChart {
     /// `[unix_millis, price_usd]`.
     pub prices: Vec<[f64; 2]>,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+        thread,
+    };
+
+    use super::*;
+
+    const NO_WAIT: Backoff = Backoff {
+        attempts: 6,
+        transient: Duration::ZERO,
+        rate_limited: Duration::ZERO,
+    };
+
+    enum Reply {
+        /// Read the request, then close the connection without answering.
+        Hangup,
+        Status(u16, &'static str),
+    }
+
+    /// Serve one connection per reply, in order; returns the URL and how many requests arrived.
+    fn serve(replies: Vec<Reply>) -> (String, thread::JoinHandle<usize>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/x", listener.local_addr().unwrap());
+        let handle = thread::spawn(move || {
+            let mut served = 0;
+            for reply in replies {
+                let (mut conn, _) = listener.accept().unwrap();
+                let mut buf = [0u8; 4096];
+                let _ = conn.read(&mut buf).unwrap();
+                served += 1;
+                if let Reply::Status(code, body) = reply {
+                    let head = format!(
+                        "HTTP/1.1 {code} X\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                        body.len()
+                    );
+                    conn.write_all(head.as_bytes()).unwrap();
+                    conn.write_all(body.as_bytes()).unwrap();
+                }
+            }
+            served
+        });
+        (url, handle)
+    }
+
+    fn get(url: &str, backoff: &Backoff) -> Result<Option<Vec<u8>>> {
+        let http = reqwest::blocking::Client::new();
+        get_with_retries(backoff, |_| attempt(http.get(url)))
+    }
+
+    #[test]
+    fn a_dropped_connection_a_429_and_a_503_are_retried_until_the_body_arrives() {
+        let (url, server) = serve(vec![
+            Reply::Hangup,
+            Reply::Status(429, ""),
+            Reply::Status(503, "busy"),
+            Reply::Status(200, r#"{"ok":true}"#),
+        ]);
+        let body = get(&url, &NO_WAIT).unwrap();
+        assert_eq!(body.as_deref(), Some(&br#"{"ok":true}"#[..]));
+        assert_eq!(server.join().unwrap(), 4);
+    }
+
+    #[test]
+    fn a_404_is_none_without_a_retry() {
+        let (url, server) = serve(vec![Reply::Status(404, "")]);
+        assert_eq!(get(&url, &NO_WAIT).unwrap(), None);
+        assert_eq!(server.join().unwrap(), 1);
+    }
+
+    #[test]
+    fn a_401_fails_at_once() {
+        let (url, server) = serve(vec![Reply::Status(401, "bad key")]);
+        let err = get(&url, &NO_WAIT).unwrap_err();
+        assert_eq!(err.to_string(), "HTTP 401");
+        assert_eq!(server.join().unwrap(), 1);
+    }
+
+    #[test]
+    fn repeated_connection_failures_give_up_after_the_last_attempt() {
+        let backoff = Backoff {
+            attempts: 3,
+            ..NO_WAIT
+        };
+        let (url, server) = serve(vec![Reply::Hangup, Reply::Hangup, Reply::Hangup]);
+        let err = get(&url, &backoff).unwrap_err().to_string();
+        assert!(err.starts_with("gave up after 3 attempts: "), "{err}");
+        assert_eq!(server.join().unwrap(), 3);
+    }
+
+    #[test]
+    fn waits_double_after_connection_errors_and_grow_linearly_after_429() {
+        let mut replies = vec![
+            Outcome::Transport("reset".into()),
+            Outcome::Status(502),
+            Outcome::Status(429),
+            Outcome::Status(429),
+        ]
+        .into_iter();
+        let backoff = Backoff {
+            attempts: 5,
+            transient: Duration::from_millis(10),
+            rate_limited: Duration::from_millis(15),
+        };
+        let start = Instant::now();
+        let body = get_with_retries(&backoff, |_| {
+            replies.next().unwrap_or(Outcome::Body(b"1".to_vec()))
+        })
+        .unwrap();
+        assert_eq!(body, Some(b"1".to_vec()));
+        // 10 + 20 after the transient failures, then 15 * 3 + 15 * 4 after the 429s.
+        assert!(start.elapsed() >= Duration::from_millis(135));
+    }
 }

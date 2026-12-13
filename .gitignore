@@ -2,3 +2,4 @@
 /keys
 *.keypair.json
 .env
+node_modules/

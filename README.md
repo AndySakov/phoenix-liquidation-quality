@@ -55,7 +55,17 @@ The other figures (the 3 and 4 December days, the 4 December SOL crash, the ANSE
 
 To refresh from the network instead, `FETCH=1 ./scripts/build.sh` fetches any cache miss. Set `COINGECKO_PRO_API_KEY` to a paid CoinGecko key (such as the hackathon's Analyst plan) to use the Pro API, or `COINGECKO_API_KEY` to a Demo key; the key is read from the environment only and sent only as a request header. `REFETCH_ONCHAIN=1 ./scripts/build.sh` fetches the token pools and minute candles again through that API, replacing the cached responses. The page names the CoinGecko API tier of the key set at build time, so an offline rebuild without a key labels it "keyless" although the committed candles came from the Pro API.
 
-To extend the window to now, `./scripts/refresh.sh` lists the keeper's signatures from 24 Nov 2026 to the newest (`SINCE` sets another start, in unix seconds), fetches what isn't cached and rebuilds; with `COINGECKO_PRO_API_KEY` set it also refetches the onchain data. It needs network access to Solana mainnet RPC (`RPC` sets another endpoint).
+To extend the window to now, `./scripts/refresh.sh` lists the keeper's signatures from 24 Nov 2026 to the newest (`SINCE` sets another start, in unix seconds), fetches what isn't cached and rebuilds; with `COINGECKO_PRO_API_KEY` set it also refetches the onchain data, unless `REFETCH_ONCHAIN=0`. It needs network access to Solana mainnet RPC (`RPC` sets another endpoint). It records when the signatures were listed in `data/keeper_sigs_listed_at.txt`, which the page shows as "Data through"; without that file the page shows the time of the last fill.
+
+CoinGecko requests are retried after a connection error (such as a reset), a 429 or a 5xx, up to 6 attempts with backoff; any other status fails at once. Solana RPC calls are retried after any failure, up to 8 attempts.
+
+## Live page
+
+`.github/workflows/pages.yml` runs `./scripts/refresh.sh` and publishes `site/` to the Cloudflare Pages project `phoenix-liquidation-quality` (https://phoenix-liquidation-quality.pages.dev/) with `wrangler pages deploy` (wrangler pinned with its dependency tree in `deploy/package-lock.json`, run from a separate job that builds nothing): daily at 05:23 UTC, on demand (Actions > pages > Run workflow) and on every push to `main` that changes the page or its inputs.
+
+- **Secrets** (Settings > Secrets and variables > Actions): `CLOUDFLARE_API_TOKEN`, required, an API token with Account > Cloudflare Pages > Edit on account `3f8540b24565fec6cd2a9ec3a15b609b`; without it the refresh runs but nothing is deployed. `COINGECKO_PRO_API_KEY`, a CoinGecko Pro API key; without it the job uses the keyless CoinGecko and GeckoTerminal APIs. `SOLANA_RPC_URL`, optional, an RPC endpoint; without it, public mainnet RPC.
+- **Nothing is committed back.** The deployed page runs ahead of the committed data, so its figures move past the ones above, which are the committed snapshot. Responses fetched beyond what `main` has committed are kept in the Actions cache, so each run fetches only what is new; a committed file always wins over a cached one.
+- **A failed refresh deploys nothing.** The previous page stays up, and whatever the run fetched before failing is cached for the next run.
 
 Requires a stable Rust toolchain (the crate declares 1.89 as its minimum; built and tested on 1.98).
 
@@ -77,5 +87,6 @@ crates/plq/src/   decode (tx → liquidations), rpc, coingecko, reference (tiers
 crates/plq/assets/index.html   page template
 data/             keeper_sigs.txt, tx/ (raw transactions), cg/ (CoinGecko responses), report.json, markets.json
 site/index.html   the generated page
+deploy/           package.json and package-lock.json pinning wrangler for the deploy job
 docs/             plan.md (the plan this was built from), submission.md
 ```

@@ -97,6 +97,7 @@ footer { margin-top: 32px; color: var(--ink-2); font-size: 13px; }
     <h1>Phoenix liquidation quality</h1>
     <p class="sub">How far from a fair price each forced fill on Phoenix perps executed, and why: a thin book, or a mark that lagged spot.</p>
     <p class="sub" id="window"></p>
+    <p class="sub"><span id="through"></span> · <a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a></p>
   </header>
 
   <section class="tiles" id="tiles" aria-label="Headline numbers"></section>
@@ -361,6 +362,7 @@ function table(host, cols, rows, sortKey) {
 // ---- header and tiles
 document.getElementById("window").textContent =
   `${date(S.first_t)} to ${date(S.last_t)} · ${num(S.n)} liquidation fills in ${num(S.txs)} transactions across ${S.markets} markets`;
+document.getElementById("through").textContent = `Data through ${when(D.data_through)}`;
 const band = S.band || { judged: 0, outside: 0, beyond_usd: 0, beyond_adj_usd: 0 };
 const worst = R.fills.reduce((a, f) => f.bps > a.bps ? f : a);
 const tiles = [

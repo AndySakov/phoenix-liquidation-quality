@@ -1,34 +1,122 @@
 name: pages
 
-# Publishes the committed site/index.html to GitHub Pages on every push to main.
-# Needs the repo to be public (or a paid plan) and Settings > Pages > Source set to GitHub Actions.
+# Refreshes the data to now and publishes site/ to Cloudflare Pages: daily, on demand, and on
+# every push to main that changes the page or its inputs.
+#
+# Secrets:
+#   COINGECKO_PRO_API_KEY  CoinGecko Pro API key; without it the keyless CoinGecko and
+#                          GeckoTerminal APIs are used.
+#   CLOUDFLARE_API_TOKEN   Required. API token with Account > Cloudflare Pages > Edit on the
+#                          account below; without it the refresh runs but nothing is deployed.
+#   SOLANA_RPC_URL         Optional Solana RPC endpoint; without it public mainnet RPC is used.
+#
+# The refreshed data is not committed back. Responses fetched beyond what main has committed are
+# kept between runs in the Actions cache, so each run fetches only what is new.
 
 on:
   push:
     branches: [main]
-    paths: [site/**]
+    paths: [site/**, data/**, crates/**, scripts/**, .github/workflows/pages.yml]
+  schedule:
+    - cron: "23 5 * * *"
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  # Holds the CoinGecko key, only in the refresh step; third-party actions are pinned to a commit.
+  refresh:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
         with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Restore responses fetched by earlier runs
+        uses: actions/cache/restore@v4
+        with:
+          path: .fetched
+          key: plq-fetched-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: plq-fetched-
+
+      # A committed file always wins over a cached one.
+      - name: Add them to the committed caches
+        id: merge
+        run: |
+          mkdir -p .fetched/data
+          rsync -a --ignore-existing .fetched/data/ data/
+          echo "restored $(find .fetched/data -type f | wc -l) files"
+
+      - name: Refresh to now
+        env:
+          COINGECKO_PRO_API_KEY: ${{ secrets.COINGECKO_PRO_API_KEY }}
+          RPC: ${{ secrets.SOLANA_RPC_URL }}
+          REFETCH_ONCHAIN: "0"
+        run: ./scripts/refresh.sh
+
+      # Kept even when the refresh fails part way, so the next run resumes where it stopped.
+      - name: Collect responses main has not committed
+        if: always() && steps.merge.outcome == 'success'
+        run: |
+          rm -rf .fetched && mkdir .fetched
+          git ls-files -z --others --exclude-standard data/tx data/cg \
+            | rsync -a --from0 --files-from=- ./ .fetched/
+          echo "keeping $(find .fetched -type f | wc -l) files"
+
+      - name: Save them for the next run
+        if: always() && steps.merge.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .fetched
+          key: plq-fetched-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
           path: site
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          retention-days: 7
+
+  # Builds nothing: gets the page as an artifact and uploads it with wrangler, installed from the
+  # committed lockfile with install scripts off (a static upload needs no esbuild or workerd).
+  deploy:
+    needs: refresh
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: deploy
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: deploy
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 3f8540b24565fec6cd2a9ec3a15b609b
+          PROJECT: phoenix-liquidation-quality
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set: nothing deployed"
+            exit 1
+          fi
+          deploy/node_modules/.bin/wrangler pages deploy site --project-name "$PROJECT" --branch main
