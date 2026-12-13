@@ -60,7 +60,7 @@ CoinGecko requests are retried after a connection error (such as a reset), a 429
 
 ## Live page
 
-`.github/workflows/pages.yml` runs `./scripts/refresh.sh` and publishes `site/` to the Cloudflare Pages project `phoenix-liquidation-quality` (https://phoenix-liquidation-quality.pages.dev/) with `wrangler pages deploy`: daily at 05:23 UTC, on demand (Actions > pages > Run workflow) and on every push to `main` that changes the page or its inputs.
+`.github/workflows/pages.yml` runs `./scripts/refresh.sh` and publishes `site/` to the Cloudflare Pages project `phoenix-liquidation-quality` (https://phoenix-liquidation-quality.pages.dev/) with `wrangler pages deploy` (wrangler pinned with its dependency tree in `deploy/package-lock.json`, run from a separate job that builds nothing): daily at 05:23 UTC, on demand (Actions > pages > Run workflow) and on every push to `main` that changes the page or its inputs.
 
 - **Secrets** (Settings > Secrets and variables > Actions): `CLOUDFLARE_API_TOKEN`, required, an API token with Account > Cloudflare Pages > Edit on account `3f8540b24565fec6cd2a9ec3a15b609b`; without it the refresh runs but nothing is deployed. `COINGECKO_PRO_API_KEY`, a CoinGecko Pro API key; without it the job uses the keyless CoinGecko and GeckoTerminal APIs. `SOLANA_RPC_URL`, optional, an RPC endpoint; without it, public mainnet RPC.
 - **Nothing is committed back.** The deployed page runs ahead of the committed data, so its figures move past the ones above, which are the committed snapshot. Responses fetched beyond what `main` has committed are kept in the Actions cache, so each run fetches only what is new; a committed file always wins over a cached one.
@@ -86,5 +86,6 @@ crates/plq/src/   decode (tx → liquidations), rpc, coingecko, reference (tiers
 crates/plq/assets/index.html   page template
 data/             keeper_sigs.txt, tx/ (raw transactions), cg/ (CoinGecko responses), report.json, markets.json
 site/index.html   the generated page
+deploy/           package.json and package-lock.json pinning wrangler for the deploy job
 docs/             plan.md (the plan this was built from), submission.md
 ```

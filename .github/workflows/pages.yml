@@ -28,8 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Holds the CoinGecko key and the Cloudflare token, each only in the step that needs it.
-  # Third-party code is pinned: actions to a commit, wrangler to a version.
+  # Holds the CoinGecko key, only in the refresh step; third-party actions are pinned to a commit.
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -80,9 +79,35 @@ jobs:
           path: .fetched
           key: plq-fetched-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: site
+          retention-days: 7
+
+  # Builds nothing: gets the page as an artifact and uploads it with wrangler, installed from the
+  # committed lockfile with install scripts off (a static upload needs no esbuild or workerd).
+  deploy:
+    needs: refresh
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: deploy
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: deploy
 
       - name: Deploy to Cloudflare Pages
         env:
@@ -94,4 +119,4 @@ jobs:
             echo "::error::CLOUDFLARE_API_TOKEN is not set: nothing deployed"
             exit 1
           fi
-          npx --yes wrangler@4.173.1 pages deploy site --project-name "$PROJECT" --branch main
+          deploy/node_modules/.bin/wrangler pages deploy site --project-name "$PROJECT" --branch main
