@@ -6,6 +6,12 @@ Entry for the CoinGecko x Superteam Long Tail hackathon, Analytics, Data & Media
 
 **Live: https://phoenix-liquidation-quality.pages.dev/** (Cloudflare Pages). The same page is `site/index.html` in this repo: one static file with the data inlined, so it also opens straight from disk with no server and no network.
 
+![Headline numbers](docs/screenshots/1-headline.png)
+
+![The ANSEM liquidation on its Solana pool's CoinGecko minute candles](docs/screenshots/2-ansem-drilldown.png)
+
+<p><img src="docs/screenshots/3-daily-notional.png" width="49%" alt="Notional liquidated per day"> <img src="docs/screenshots/4-per-market.png" width="49%" alt="Per-market table"></p>
+
 ## The problem
 
 When a position on Phoenix is liquidated, the keeper sends an immediate-or-cancel order into the book. The trader eats whatever price that order gets. Phoenix records the fill against its own mark price, so "how bad was it" is answerable on chain. "Was the book thin, or was the mark wrong?" is not: that needs a price from outside Phoenix. CoinGecko supplies it.
@@ -18,6 +24,22 @@ When a position on Phoenix is liquidated, the keeper sends an immediate-or-cance
 - **The biggest hit in USD was a SOL crash, and the fills were at spot.** On 4 Dec between 22:40 and 23:13 UTC the keeper liquidated 432 fills in 45 markets: $2.0M notional and $4,759 worse than mark, 36% of the window's total. SOL alone was 162 fills, $908K and $4,588. The largest single fill sold $288,700 of SOL at 57.10 against a mark of 57.74: 110 bps, $3,188 worse than mark, 24% of the window's total. That minute SOL's main Solana pool traded from 55.35 to 58.29 on CoinGecko's onchain data, a 5.2% range, and the fill sat inside it. Phoenix's mark sat 1.6% above the pool's typical price. Of the 162 SOL fills in the crash, 11 filled outside their minute's range after the basis shift, $143 beyond it in total.
 - **The worst fills in bps are still ANSEM, and mark alone gets them wrong.** On 24 Nov between 09:03 and 09:06 UTC, four ANSEM liquidations filled 1,159 to 1,447 bps under Phoenix mark. Every one sat inside the 1-minute range of ANSEM's main Solana pool on CoinGecko's onchain data. The fills were at spot; Phoenix's mark sat 13 to 18% above the pool's typical price for those minutes: it lagged a falling market, and so did Phoenix's oracle.
 - **Against an independent spot price**, 834 fills (tier A, Solana-native tokens) can be judged at 1-minute resolution. 251 filled outside the pool's range for their minute, $866 beyond it in total. With the range shifted by Phoenix's basis where Phoenix emitted its oracle spot, 242 fills and $922; the page shows this adjusted figure. SOL is most of it (214 fills, $692), then BP ($161).
+
+## How CoinGecko API is used
+
+CoinGecko is the outside price that lets a forced fill be judged at all. Without it, Phoenix's records can only say how far a fill was from Phoenix's own mark.
+
+- **Market mapping.** `/derivatives/exchanges/phoenix` lists every Phoenix market with its CoinGecko coin or RWA, which decides each market's reference tier.
+- **Which pool is spot.** `/coins/{id}` gives a coin's Solana mint; CoinGecko's onchain token pools endpoint picks that token's highest-volume Solana pool.
+- **The minute range.** Onchain pool OHLCV at 1-minute resolution gives the range each tier A fill is judged against (834 fills). This is what shows the ANSEM fills were at spot and Phoenix's mark was not.
+- **Context.** `/coins/{id}/market_chart/range` hourly prices draw the BTC and SOL falls behind 3 and 4 December, and give tier B markets a coarse reference.
+- **Guard.** A reference more than 20% from Phoenix mark is flagged, so a wrong mapping can't pass as a finding.
+
+Every chart and table that shows CoinGecko data carries "Data by CoinGecko API".
+
+## How Solana is used
+
+The liquidations are read straight from Solana mainnet. `plq sigs` lists the Phoenix liquidation keeper's transactions with `getSignaturesForAddress`, and `plq liqs` fetches each with `getTransaction` and decodes Phoenix's self-CPI events (`LiquidationWithFee`, `MarketSummary`): the fill, the side, Phoenix's mark and oracle spot, and the trader account liquidated. The reference prices are Solana DEX pools. On the page, "Look up a trader" takes a Phoenix trader account and shows each of its liquidations against mark and, where a Solana pool covers the market, against CoinGecko spot; every fill links to its transaction on Solscan. Nothing is signed or sent.
 
 ## Method
 
@@ -42,6 +64,8 @@ When a position on Phoenix is liquidated, the keeper sends an immediate-or-cance
 Data by [CoinGecko API](https://www.coingecko.com/en/api).
 
 ## Reproduce
+
+No key is needed to rebuild: every input is committed. To fetch from the network, copy `.env.example` to `.env`, fill in what you have and load it (`set -a; . ./.env; set +a`).
 
 Everything the page is built from is committed: `data/keeper_sigs.txt`, the raw transactions in `data/tx/` and the CoinGecko responses in `data/cg/`.
 
@@ -77,5 +101,5 @@ crates/plq/src/   decode (tx → liquidations), rpc, coingecko, reference (tiers
 crates/plq/assets/index.html   page template
 data/             keeper_sigs.txt, tx/ (raw transactions), cg/ (CoinGecko responses), report.json, markets.json
 site/index.html   the generated page
-docs/             plan.md (the plan this was built from), submission.md
+docs/             plan.md (the plan this was built from), submission.md, screenshots/
 ```
